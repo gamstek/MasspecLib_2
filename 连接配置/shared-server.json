@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "host": "",
+  "port": 2222,
+  "user": "mspec_reader",
+  "password": "VG6OdzvQvFI5QRwoVzhjoeREv0ItIrTGpdd88MzQkM8",
+  "catalog": "mspec_lib2_catalog",
+  "auditDatabase": "mspec_lib2_audit",
+  "intervalSeconds": 30,
+  "mode": "ssh",
+  "databaseHost": "127.0.0.1",
+  "databasePort": 3306,
+  "sshDefaults": {
+    "host": "192.168.3.92",
+    "port": 2222,
+    "username": "root",
+    "hostFingerprint": "SHA256:8g2hTe7uHSzsNvLhRtF0GyvV2X9HoXbvF0nGEQg4YSY"
+  }
+}
