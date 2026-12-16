@@ -4,15 +4,19 @@ const { isIP } = require('node:net')
 const project = process.env.MSL_PROJECT || '/workspace/ptk-master2', base = process.env.MSL_SERVER || '/workspace/mysql-masspeclib2'
 const directory = path.resolve(process.env.MSL_DELIVERY_DIR || path.join(base, 'customer-delivery')), requireProject = createRequire(path.join(project, 'package.json'))
 const { Store } = require('./store.cjs')
+const { companyDeliveryEndpoint, normalizeDeliveryEndpoint } = require('../../src/shared/deliveryEndpoint.mjs')
 async function main() {
+  const company = process.argv.includes('--company')
+  const publicUrl = new URL(normalizeDeliveryEndpoint(company ? companyDeliveryEndpoint : (process.env.MSL_DELIVERY_URL || 'https://192.168.3.92:8443')))
+  if (company && (!process.env.MSL_DELIVERY_DIR || !process.env.MSL_PROJECT || !process.env.MSL_DELIVERY_PUBLIC_CERT))
+    throw Error('公司部署需要 MSL_PROJECT、MSL_DELIVERY_DIR 和 MSL_DELIVERY_PUBLIC_CERT（网关的 HTTPS 证书 PEM）')
+  const publicCertificate = company ? new crypto.X509Certificate(fs.readFileSync(process.env.MSL_DELIVERY_PUBLIC_CERT)) : undefined
+  if (publicCertificate && !publicCertificate.checkHost(publicUrl.hostname)) throw Error('网关证书与 files.gamstek.info 域名不匹配')
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
   const configPath = path.join(directory, 'config.json')
   if (fs.existsSync(configPath)) { console.log('客户服务已初始化，保留现有账号、证书和配置。'); return }
-  const publicUrl = new URL(process.env.MSL_DELIVERY_URL || 'https://192.168.3.92:8443')
-  if (publicUrl.protocol !== 'https:' || publicUrl.username || publicUrl.password || publicUrl.pathname !== '/' || publicUrl.search || publicUrl.hash)
-    throw Error('MSL_DELIVERY_URL 必须是 HTTPS 服务地址')
-  const host = process.env.MSL_DELIVERY_HOST || '0.0.0.0'
-  const port = Number(process.env.MSL_DELIVERY_PORT || publicUrl.port || 443)
+  const host = process.env.MSL_DELIVERY_HOST || (company ? '127.0.0.1' : '0.0.0.0')
+  const port = Number(process.env.MSL_DELIVERY_PORT || publicUrl.port || (company ? 8445 : 443))
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('交付服务端口无效')
   const publicHost = publicUrl.hostname.replace(/^\[|\]$/g, '')
   const altNames = [...new Set(['IP:127.0.0.1', 'DNS:localhost', (isIP(publicHost) ? 'IP:' : 'DNS:') + publicHost])]
@@ -27,7 +31,7 @@ async function main() {
   const tlsKey = path.join(directory, 'tls-key.pem'), tlsCert = path.join(directory, 'tls-cert.pem')
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:3072', '-sha256', '-nodes', '-days', '3650', '-keyout', tlsKey, '-out', tlsCert, '-subj', '/CN=MasspecLib2 Delivery', '-addext', 'subjectAltName=' + altNames.join(',')], { stdio: 'ignore' })
   fs.chmodSync(tlsKey, 0o600)
-  const certificateFingerprint = new crypto.X509Certificate(fs.readFileSync(tlsCert)).fingerprint256.replaceAll(':', '').toLowerCase()
+  const certificateFingerprint = (publicCertificate ?? new crypto.X509Certificate(fs.readFileSync(tlsCert))).fingerprint256.replaceAll(':', '').toLowerCase()
   const password = crypto.randomBytes(32).toString('base64url')
   const c = await mysql.createConnection({ socketPath, user: 'root', password: root.root })
   try {
@@ -51,9 +55,9 @@ async function main() {
     pageSize: 50, navigationWidth: 240, expandedCategories: [], openMenus: ['databases','quality','groups','categories'] })
   fs.writeFileSync(path.join(directory, 'admin-workspace.json'), JSON.stringify(workspace), { mode: 0o600, flag: 'wx' })
   const config = { directory, project, socketPath, databaseCredentials, maintenanceCredentials,
-    privateKey: keyFile, publicKey: publicFile, tlsKey, tlsCert, publicUrl: publicUrl.origin, certificateFingerprint, host, port,
+    privateKey: keyFile, publicKey: publicFile, tlsKey, tlsCert, publicUrl: normalizeDeliveryEndpoint(publicUrl.href), certificateFingerprint, host, port,
     databaseUploadRoot, requirePublication: true, templateFile: path.join(directory, 'client-template.zip') }
-  const profile = { enabled: true, edition: 'admin', endpoint: config.publicUrl, certificateFingerprint, publicKey: fs.readFileSync(publicFile, 'utf8') }
+  const profile = { enabled: true, edition: 'admin', endpoint: config.publicUrl, certificateFingerprint, publicKey: fs.readFileSync(publicFile, 'utf8'), ...(company ? { managedEndpoint: true } : {}) }
   fs.writeFileSync(path.join(directory, 'admin-profile.json'), JSON.stringify(profile, null, 2), { mode: 0o600 })
   fs.writeFileSync(configPath, JSON.stringify(config, null, 2), { mode: 0o600, flag: 'wx' })
   console.log(JSON.stringify({ initialized: true, configPath, adminCredentialsFile: path.join(directory, 'initial-admin-login.txt'), profile: path.join(directory, 'admin-profile.json') }))

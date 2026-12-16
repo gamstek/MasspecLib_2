@@ -21,9 +21,10 @@ import { encodePackage } from '../shared/dataPackage'
 import {deliverySql} from '../shared/deliverySql'
 import { deliveryTabular } from '../shared/deliveryTabular'
 import { queryOptions } from '../shared/deliveryQuery.mjs'
+import { deliveryRequestUrl, normalizeDeliveryEndpoint as normalizeEndpoint } from '../shared/deliveryEndpoint.mjs'
 import { packageStreamFormat, packageStreamType, savePackageStream } from '../shared/deliveryPackageStream.mjs'
 
-interface DeliveryProfile { instanceId?: string; accessMode?: 'online' | 'offline' | 'hybrid'; loginUsername?: string; enabled: boolean; edition: 'admin' | 'customer'; endpoint: string; certificateFingerprint: string; publicKey: string; tenantId?: string; customerName?: string; title?: string; defaultReleaseId?: string; allowOffline?: boolean; version?: string; gateway?: { username: string; password: string; port: number; hostFingerprint: string } }
+interface DeliveryProfile { managedEndpoint?: boolean; instanceId?: string; accessMode?: 'online' | 'offline' | 'hybrid'; loginUsername?: string; enabled: boolean; edition: 'admin' | 'customer'; endpoint: string; certificateFingerprint: string; publicKey: string; tenantId?: string; customerName?: string; title?: string; defaultReleaseId?: string; allowOffline?: boolean; version?: string; gateway?: { username: string; password: string; port: number; hostFingerprint: string } }
 let profile: DeliveryProfile | undefined
 let databaseUploading = false
 export async function publicationResult(id: string): Promise<any> {
@@ -127,11 +128,6 @@ function clearLocal(): void {
   if (existsSync(sessionFile())) unlinkSync(sessionFile())
   notify()
 }
-function normalizeEndpoint(value: string): string {
-  const url = new URL(value)
-  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) throw new Error('请输入HTTPS服务器地址，例如 https://服务器地址:8443')
-  return url.origin
-}
 function normalizeFingerprint(value: string): string {
   const result = String(value).replaceAll(':', '').toLowerCase()
   if (!/^[a-f0-9]{64}$/.test(result)) throw new Error('服务器证书指纹须为SHA-256的64位十六进制字符')
@@ -202,8 +198,7 @@ function agentFor(host: string, port: number, pin: string): https.Agent {
   return agent
 }
 async function openRequest(method: string, route: string, body?: any, options: { base?: string; pin?: string; authorization?: string; timeout?: number } = {}): Promise<import('node:http').IncomingMessage> {
-  const base = normalizeEndpoint(options.base || endpoint), url = new URL(route, base)
-  if (!route.startsWith('/') || route.startsWith('//') || url.origin !== base) throw new Error('请求地址无效')
+  const url = deliveryRequestUrl(options.base || endpoint, route)
   const own = epoch, binary = Buffer.isBuffer(body)
   const data = binary ? body : body === undefined ? undefined : JSON.stringify(body)
   const agent = reusableAgent(url.hostname, Number(url.port) || 443, normalizeFingerprint(options.pin || fingerprint))
@@ -245,7 +240,12 @@ export async function restoreDeliverySession(): Promise<void> {
   restoring = true; restoreError = ''; notify()
   try {
     const saved = JSON.parse(safeStorage.decryptString(Buffer.from(JSON.parse(readFileSync(sessionFile(), 'utf8')).encrypted, 'base64')))
-    endpoint = normalizeEndpoint(saved.endpoint); fingerprint = normalizeFingerprint(saved.fingerprint); token = saved.token; publicKey = saved.publicKey
+    const savedEndpoint = normalizeEndpoint(saved.endpoint), savedPin = normalizeFingerprint(saved.fingerprint)
+    if (p.managedEndpoint && (savedEndpoint !== normalizeEndpoint(p.endpoint) || savedPin !== normalizeFingerprint(p.certificateFingerprint))) {
+      clearLocal()
+      return
+    }
+    endpoint = savedEndpoint; fingerprint = savedPin; token = saved.token; publicKey = saved.publicKey
     const me = await request('GET', '/me')
     if (me.user.role !== p.edition || (p.tenantId && me.user.tenantId !== p.tenantId)) throw new Error('此账号不适用于当前安装包')
     user = me.user; publicKey = me.publicKey; persistent = true; saveSession()
@@ -476,7 +476,8 @@ export function registerDeliveryIPC(): void {
     if (token) await logoutDelivery()
     closeTransports(); ++epoch
     const p = deliveryProfile()!
-    endpoint = normalizeEndpoint(input.endpoint); fingerprint = normalizeFingerprint(input.fingerprint)
+    endpoint = normalizeEndpoint(p.managedEndpoint ? p.endpoint : input.endpoint)
+    fingerprint = normalizeFingerprint(p.managedEndpoint ? p.certificateFingerprint : input.fingerprint)
     const result = await request('POST', '/login', { username: input.username, password: input.password, keepSignedIn: input.keepSignedIn === true, expectedTenant: p.tenantId })
     token = result.token
     const me = await request('GET', '/me')

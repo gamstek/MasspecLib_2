@@ -1,4 +1,5 @@
 const fs = require('node:fs'), path = require('node:path'), { createRequire } = require('node:module')
+const { validateDelivery } = require('../novice-start.cjs')
 const project = process.env.MSL_PROJECT || path.resolve(__dirname, '../..')
 const directory = process.env.MSL_DELIVERY || '/workspace/mysql-masspeclib2/customer-delivery'
 const req = createRequire(path.join(project, 'package.json')), builder = req('electron-builder'), { Arch } = req('builder-util')
@@ -19,15 +20,14 @@ function sanitizeCustomer() {
 }
 async function main() {
   const admin = JSON.parse(fs.readFileSync(path.join(directory, 'admin-profile.json'), 'utf8'))
-  if (admin.enabled !== true || admin.edition !== 'admin' || !admin.endpoint || !admin.certificateFingerprint || !admin.publicKey)
-    throw new Error('管理员端配置缺少服务器地址、证书指纹或公钥')
+  validateDelivery(admin)
   fs.writeFileSync(path.join(directory, 'customer-template-profile.json'), '{"enabled":false}')
   fs.writeFileSync(path.join(directory, 'disabled-shared-profile.json'), '{"enabled":false}')
   const output = path.join(directory, 'releases/' + version)
   for (const edition of ['customer', 'admin']) {
     const extraResources = [
       { from: path.join(directory, edition === 'admin' ? 'admin-profile.json' : 'customer-template-profile.json'), to: 'delivery-profile.json' },
-      { from: edition === 'admin' ? path.join(project, 'resources/shared-server.json') : path.join(directory, 'disabled-shared-profile.json'), to: 'shared-server.json' }
+      { from: edition === 'admin' && !admin.managedEndpoint ? path.join(project, 'resources/shared-server.json') : path.join(directory, 'disabled-shared-profile.json'), to: 'shared-server.json' }
     ]
     if (edition === 'admin') {
       extraResources.push({ from: path.join(directory, 'packaging-tools'), to: 'delivery-tools' })

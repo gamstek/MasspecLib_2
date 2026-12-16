@@ -1,5 +1,6 @@
 /* Windows source launcher: no credentials are embedded and no server data is modified. */
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), { spawn } = require('node:child_process')
+const { companyDeliveryEndpoint, normalizeDeliveryEndpoint } = require('../src/shared/deliveryEndpoint.mjs')
 const root = path.resolve(__dirname, '..'), runtime = path.join(root, '.runtime', 'novice')
 const fail = message => { throw new Error(message) }
 function readJSON(file) {
@@ -16,8 +17,8 @@ function sharedSshFingerprint(value) {
 }
 function validateDelivery(p) {
   if (!p || p.enabled !== true || p.edition !== 'admin') fail('管理员配置必须启用，且 edition 必须是 admin。请勿使用客户端配置。')
-  let url; try { url = new URL(p.endpoint) } catch { fail('管理员配置缺少有效的 HTTPS 服务地址。') }
-  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) fail('管理员配置中的服务地址必须是 HTTPS 根地址。')
+  let endpoint; try { endpoint = normalizeDeliveryEndpoint(p.endpoint) } catch { fail('管理员配置缺少有效的 HTTPS 查询服务地址。') }
+  if (p.managedEndpoint && (endpoint !== companyDeliveryEndpoint || p.gateway)) fail('公司版查询服务地址或连接方式无效。')
   if (!fingerprint(p.certificateFingerprint)) fail('管理员配置缺少有效的 HTTPS 证书指纹，请向管理员获取完整配置。')
   try { if (crypto.createPublicKey(p.publicKey).asymmetricKeyType !== 'ed25519') throw Error() }
   catch { fail('管理员配置缺少有效的交付签名公钥，请向管理员获取完整配置。') }
@@ -37,9 +38,14 @@ function validateShared(p) {
 function profiles(directory = root) {
   const candidates = [path.join(directory, '连接配置', 'admin-profile.json'), path.join(directory, '连接配置', 'delivery-profile.json'), path.join(directory, 'resources', 'delivery-profile.json')]
   const delivery = candidates.find(p => fs.existsSync(p))
-  const shared = [path.join(directory, '连接配置', 'shared-server.json'), path.join(directory, 'resources', 'shared-server.json')].find(p => fs.existsSync(p))
+  const profile = delivery && readJSON(delivery)
+  const shared = profile?.managedEndpoint ? path.join(directory, 'resources', 'shared-server.example.json') :
+    [path.join(directory, '连接配置', 'shared-server.json'), path.join(directory, 'resources', 'shared-server.json')].find(p => fs.existsSync(p))
   if (!delivery || !shared) fail('缺少公司连接配置。\n请向管理员获取 admin-profile.json 和 shared-server.json 两个文件，\n将它们放入项目的“连接配置”文件夹，再双击“启动软件.cmd”。\n本包没有默认账号密码，也不会自动连接本地 MySQL。详情见 README.md 第 2 步。')
-  validateDelivery(readJSON(delivery)); validateShared(readJSON(shared))
+  validateDelivery(profile)
+  if (profile.managedEndpoint) {
+    if (readJSON(shared).enabled !== false) fail('公司版的本地直连配置必须停用。')
+  } else validateShared(readJSON(shared))
   return { delivery, shared }
 }
 function hashFile(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') }
