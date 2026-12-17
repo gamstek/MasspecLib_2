@@ -31,7 +31,7 @@ async function main() {
     ]
     if (edition === 'admin') {
       extraResources.push({ from: path.join(directory, 'packaging-tools'), to: 'delivery-tools' })
-      for (const [from, to] of [['.env.masspeclib2.example', 'database-config.example.env'], ['prisma/masspeclib2-initialize.sql', 'database/masspeclib2-initialize.sql'], ['prisma/masspeclib2-initialize.sql.manifest.json', 'database/masspeclib2-initialize.sql.manifest.json'], ['src/main/audit/experiment-schema.sql', 'database/experiment-schema-v1.sql']]) extraResources.push({ from: path.join(project, from), to })
+      for (const [from, to] of [['.env.masspeclib2.example', 'database-config.example.env'], ['prisma/masspeclib2-initialize.sql', 'database/masspeclib2-initialize.sql'], ['prisma/masspeclib2-initialize.sql.manifest.json', 'database/masspeclib2-initialize.sql.manifest.json'], ['legacy/main/audit/experiment-schema.sql', 'database/experiment-schema-v1.sql']]) extraResources.push({ from: path.join(project, from), to })
     }
     await builder.build({ projectDir: project, targets: builder.Platform.WINDOWS.createTarget(['dir'], Arch.x64), publish: 'never', config: { appId: 'com.gamstek.masspeclib2.' + edition, productName: 'MasspecLib2 ' + (edition === 'admin' ? '管理员端' : '客户端'), directories: { output: path.join(output, edition) }, extraResources, win: { executableName: 'MasspecLib2', signAndEditExecutable: false }, npmRebuild: false } })
   }

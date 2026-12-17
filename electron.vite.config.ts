@@ -15,26 +15,27 @@ export default defineConfig({
       ...candidateBuild('main'),
       rollupOptions: {
         input: {
-          index: resolve('src/main/index.ts'),
-          'offline-delivery-worker': resolve('src/main/offline-delivery-worker.ts'),
-          'analysis-worker': resolve('src/main/analysis/worker.ts'),
-          'audit-worker': resolve('src/main/audit/worker.ts')
+          index: resolve('legacy/main/index.ts'),
+          'offline-delivery-worker': resolve('legacy/main/offline-delivery-worker.ts'),
+          'analysis-worker': resolve('legacy/main/analysis/worker.ts'),
+          'audit-worker': resolve('legacy/main/audit/worker.ts')
         }
       }
     }
   },
-  preload: { plugins: [externalizeDepsPlugin()], build: candidateBuild('preload') },
+  preload: { plugins: [externalizeDepsPlugin()], build: { ...candidateBuild('preload'),rollupOptions:{input:{index:resolve('legacy/preload/index.ts')}} } },
   renderer: {
-    build: candidateBuild('renderer'),
-    resolve: { alias: { '@renderer': resolve('src/renderer/src') } },
+    root: resolve('legacy/renderer'),
+    build: {...candidateBuild('renderer'),rollupOptions:{input:resolve('legacy/renderer/index.html')}},
+    resolve: { alias: { '@renderer': resolve('legacy/renderer/src') } },
     plugins: [
       vue(),
       AutoImport({
         imports: ['vue', 'vue-router'],
         resolvers: [ElementPlusResolver()],
-        dts: candidateOut ? false : 'src/renderer/auto-imports.d.ts'
+        dts: false
       }),
-      Components({ resolvers: [ElementPlusResolver()], dts: candidateOut ? false : 'src/renderer/components.d.ts' })
+      Components({ resolvers: [ElementPlusResolver()], dts: false })
     ]
   }
 })

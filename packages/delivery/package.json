@@ -1,0 +1,14 @@
+{
+  "name": "@masspec/delivery",
+  "version": "2.8.67",
+  "private": true,
+  "exports": {
+    "./*": "./*"
+  },
+  "scripts": {
+    "test": "node --test test.cjs indexed-offline.test.cjs source-updates.test.cjs file-libraries-http.test.cjs admin-workspace-http.test.cjs configuration-http.test.cjs"
+  },
+  "dependencies": {
+    "@masspec/shared": "*"
+  }
+}

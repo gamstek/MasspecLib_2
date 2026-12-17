@@ -52,3 +52,6 @@ test-results/
 /连接配置/*.zip
 /连接配置/*.pem
 !/docs/README_原版.md
+!docs/admin-web.md
+!/packages/delivery/*.sql
+!/legacy/main/audit/experiment-schema.sql

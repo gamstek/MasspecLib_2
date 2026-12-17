@@ -2,10 +2,10 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), vm = require('node:vm'), http = require('node:http')
 const ts = require('typescript')
-const { EditDrafts } = require('../src/shared/editDrafts.mjs')
-const { createLibrary } = require('../scripts/customer-delivery/file-libraries.cjs')
-const { createService } = require('../scripts/customer-delivery/server.cjs')
-const { Store } = require('../scripts/customer-delivery/store.cjs')
+const { EditDrafts } = require('../packages/shared/editDrafts.mjs')
+const { createLibrary } = require('../packages/delivery/file-libraries.cjs')
+const { createService } = require('../packages/delivery/server.cjs')
+const { Store } = require('../packages/delivery/store.cjs')
 
 function loadModule(file, dependencies) {
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
@@ -70,15 +70,15 @@ test('two administrators: file save stays private, restart retains draft, publis
       if (route.endsWith('/update-compound') || route.endsWith('/mutate')) { writeCount++; if (failWrite) throw Error('simulated offline') }
       const result = await call(actor, 'POST', '/admin/publication/' + id, { method, route, body: input }); if (dropReply) { dropReply = false; throw Error('lost-publication-reply') }; return result
     }
-    const fileAPI = loadModule(path.join(__dirname, '../src/main/services/fileLibrary.ts'), {
-      '../../shared/adminWorkspace.mjs': require('../src/shared/adminWorkspace.mjs'), './adminWorkspace': { adminWorkspace: () => undefined },
-      '../../shared/fileRecordTransfer': { lcForEditor: lc => lc }, '../delivery': delivery,
-      '../federation/registry': { getState: () => ({ favorites: [] }) }, '../../shared/federation': { refKey: ref => JSON.stringify(ref) }
+    const fileAPI = loadModule(path.join(__dirname, '../legacy/main/services/fileLibrary.ts'), {
+      '../../../packages/shared/adminWorkspace.mjs': require('../packages/shared/adminWorkspace.mjs'), './adminWorkspace': { adminWorkspace: () => undefined },
+      '../../../packages/shared/fileRecordTransfer': { lcForEditor: lc => lc }, '../delivery': delivery,
+      '../federation/registry': { getState: () => ({ favorites: [] }) }, '../../../packages/shared/federation': { refKey: ref => JSON.stringify(ref) }
     })
     const dependencies = { electron: { app: { getPath: () => path.join(root, 'client') } }, 'node:path': path, 'node:fs': fs, 'node:crypto': require('node:crypto'),
-      '../../shared/editDrafts.mjs': { EditDrafts }, '../delivery': delivery, '../federation/registry': {}, '../federation/adapters': {}, '../database': {},
-      './fileLibrary': fileAPI, '../../shared/fileRecordTransfer': { lcForEditor: lc => lc, lcForWorkspace: lc => lc } }
-    const reopen = () => loadModule(path.join(__dirname, '../src/main/services/editDrafts.ts'), dependencies)
+      '../../../packages/shared/editDrafts.mjs': { EditDrafts }, '../delivery': delivery, '../federation/registry': {}, '../federation/adapters': {}, '../database': {},
+      './fileLibrary': fileAPI, '../../../packages/shared/fileRecordTransfer': { lcForEditor: lc => lc, lcForWorkspace: lc => lc } }
+    const reopen = () => loadModule(path.join(__dirname, '../legacy/main/services/editDrafts.ts'), dependencies)
     let api = reopen()
     const published = await fileAPI.fileDetail(ref)
     await api.saveFileDraft({ ref, revision: published.compound.fileRevision, compound: { main_name: 'Private draft' } }, 'file-basic')
@@ -162,13 +162,13 @@ test('SQL draft saves do not write, repeated edits keep deleted method baseline,
     const ref = { connectionId: 'sql-1', key: '7' }
     const official = { compound: { id: 7, ref, revision: 3, main_name: 'Before', schemaVersion: 4, readOnly: false },
       methods: [{ methods: [{ id: 10 }, { id: 11 }] }], lcMethods: [], classes: [], extensions: { classifications: [] } }
-    const api = loadModule(path.join(__dirname, '../src/main/services/editDrafts.ts'), {
-      electron: { app: { getPath: () => root } }, 'node:path': path, 'node:fs': fs, 'node:crypto': require('node:crypto'), '../../shared/editDrafts.mjs': { EditDrafts },
+    const api = loadModule(path.join(__dirname, '../legacy/main/services/editDrafts.ts'), {
+      electron: { app: { getPath: () => root } }, 'node:path': path, 'node:fs': fs, 'node:crypto': require('node:crypto'), '../../../packages/shared/editDrafts.mjs': { EditDrafts },
       '../delivery': { adminEditIdentity: () => ({ owner: actor, session: 1 }) },
       '../federation/registry': { connection: () => ({ host: 'localhost', port: 3306, database: 'test' }) },
       '../federation/adapters': { detail: async () => structuredClone(official) },
       '../database': { withDatabase: async (_id, _write, fn) => fn() }, './fileLibrary': { isFileRef: () => false },
-      '../../shared/fileRecordTransfer': {}, './compoundDetails': { savedSqlPublication: async () => null, saveCompoundDetails: async payload => {
+      '../../../packages/shared/fileRecordTransfer': {}, './compoundDetails': { savedSqlPublication: async () => null, saveCompoundDetails: async payload => {
         writes++; if (fail) return { success: false, error: 'transaction failed' }
         assert.deepEqual(Array.from(payload.deletedMsMethodIds).sort((a,b)=>a-b), [10, 11])
         official.compound = { ...payload.compound, revision: payload.compound.revision + 1 }
@@ -202,7 +202,7 @@ test('SQL draft saves do not write, repeated edits keep deleted method baseline,
 test('SQL edit IPC stages the scoped record and never executes the old shared save handler', async () => {
   let selected, legacyWrites = 0, loggedIn = true
   const handlers = new Map(), ipc = { handle: (channel, fn) => handlers.set(channel, fn) }
-  const module = loadModule(path.join(__dirname, '../src/main/federation/ipcScope.ts'), {
+  const module = loadModule(path.join(__dirname, '../legacy/main/federation/ipcScope.ts'), {
     '../services/pendingChanges': { stageChange: async () => undefined, registerPublishHandler() {} },
     '../database': { withDatabase: async (_id, _write, fn) => fn() },
     '../delivery': { administratorLoggedIn: () => loggedIn, deliveryProfile: () => ({ edition: 'admin' }) }, './registry': { getState: () => ({ primaryId: 'primary' }) },

@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { lcTemperature } from '../src/shared/lcTemperature.ts'
-import { retentionObservations, retentionConditions } from '../src/shared/lcRetention.ts'
-import { encodePackage } from '../src/shared/dataPackage.ts'
-import { readPersonalPackage, personalView, tablePackage } from '../src/shared/personalLibrary.ts'
+import { lcTemperature } from '../packages/shared/lcTemperature.ts'
+import { retentionObservations, retentionConditions } from '../packages/shared/lcRetention.ts'
+import { encodePackage } from '../packages/shared/dataPackage.ts'
+import { readPersonalPackage, personalView, tablePackage } from '../packages/shared/personalLibrary.ts'
 
 test('missing scalar and multiple retention units default to minutes across personal import, export and persistence', () => {
   const data = tablePackage([{ main_name: '默认分钟' }], 'default-minute')

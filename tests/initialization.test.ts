@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import {
   splitInitializationSql,
   validateInitializationSql
-} from '../src/shared/initializationSql.ts'
+} from '../packages/shared/initializationSql.ts'
 
 test('generated new schema and identity script satisfy the accepted SQL subset', () => {
   const sql = readFileSync('prisma/masspeclib2-initialize.sql', 'utf8')

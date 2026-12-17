@@ -1,4 +1,4 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),{normalizePolicy}=require('../scripts/customer-delivery/policy.cjs'),{classificationNavigationEnabled}=require('../src/shared/deliveryClassification.mjs');
+const {test}=require('node:test'),assert=require('node:assert/strict'),{normalizePolicy}=require('../packages/delivery/policy.cjs'),{classificationNavigationEnabled}=require('../packages/shared/deliveryClassification.mjs');
 test('new deliveries choose classification navigation separately from detail fields; legacy policies remain readable',()=>{
  const base={fields:{compound:['main_name'],classification:['categories','status','source_labels']},features:{}};
  const hidden=normalizePolicy(base);assert.equal(hidden.features.classification,false);assert(!classificationNavigationEnabled(hidden));assert.deepEqual(hidden.fields.classification,base.fields.classification);

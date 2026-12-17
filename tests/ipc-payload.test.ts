@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { reactive, ref } from 'vue'
-import { ipcPayload, invokeIPC } from '../src/renderer/src/utils/ipcInvoke.ts'
+import { ipcPayload, invokeIPC } from '../legacy/renderer/src/utils/ipcInvoke.ts'
 
 test('startup filters with nested Vue connection arrays survive the Electron clone boundary', () => {
   const connections = ref<string[]>([])

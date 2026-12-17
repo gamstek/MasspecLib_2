@@ -161,7 +161,7 @@ async function main() {
       )
     }
     await admin.query('USE `' + db + '`')
-    await admin.query(fs.readFileSync('src/main/audit/experiment-schema.sql', 'utf8'))
+    await admin.query(fs.readFileSync('legacy/main/audit/experiment-schema.sql', 'utf8'))
     await admin.query('UPDATE compounds SET identifiers=? WHERE id=1', [
       JSON.stringify({ inchikey: 'AAAAAAAAAAAAAA-BBBBBBBBBB-C' })
     ])

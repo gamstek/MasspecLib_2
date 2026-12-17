@@ -7,10 +7,10 @@ import {
   analyseAsset,
   safeImage,
   type AuditAsset
-} from '../src/shared/audit.ts'
-import { validateExportSelection, csvCell } from '../src/shared/exportFields.ts'
-import { analyseRow } from '../src/shared/analysis/engine.ts'
-import { normalizeDetectionPackage } from '../src/shared/analysis/input.ts'
+} from '../packages/shared/audit.ts'
+import { validateExportSelection, csvCell } from '../packages/shared/exportFields.ts'
+import { analyseRow } from '../packages/shared/analysis/engine.ts'
+import { normalizeDetectionPackage } from '../packages/shared/analysis/input.ts'
 const asset = (extra: Partial<AuditAsset>): AuditAsset => ({
   id: 'asset',
   ref: { connectionId: 'db', key: '1' },

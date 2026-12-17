@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { groupLiquidMethods } from '../src/shared/liquidMethodGroups.mjs'
+import { groupLiquidMethods } from '../packages/shared/liquidMethodGroups.mjs'
 test('same LC conditions share a card while retaining source channel identities and editable records', () => {
   const a = { id:'a', method_source:'source-a', column_type:'HILIC', retention_time:6.001533,
     retention_times:[{id:'rt-a',value:6.001533,unit:'min',methodLocalIds:['ms-a']}], methodsLinks:[] }

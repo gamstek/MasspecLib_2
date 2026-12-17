@@ -7,9 +7,9 @@ const http = require('node:http')
 const { randomUUID } = require('node:crypto')
 const { DatabaseSync } = require('node:sqlite')
 const { fixture } = require('./fixtures/lds-fixture.cjs')
-const { FileLibraries } = require('../scripts/customer-delivery/file-libraries.cjs')
-const { createService } = require('../scripts/customer-delivery/server.cjs')
-const { hash } = require('../scripts/customer-delivery/massbank-record.cjs')
+const { FileLibraries } = require('../packages/delivery/file-libraries.cjs')
+const { createService } = require('../packages/delivery/server.cjs')
+const { hash } = require('../packages/delivery/massbank-record.cjs')
 
 const key = 'KWILGNNWGSNMPA-UHFFFAOYSA-N'
 function source(suffix, name, inchikey, intensity = 55) {

@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { detectionDemo } from '../src/shared/analysis/demo.ts'
-import { normalizeDetectionPackage, tabularPackage } from '../src/shared/analysis/input.ts'
+import { detectionDemo } from '../packages/shared/analysis/demo.ts'
+import { normalizeDetectionPackage, tabularPackage } from '../packages/shared/analysis/input.ts'
 import {
   analysePackage,
   analysePeak,
@@ -12,10 +12,10 @@ import {
   analyseLimit,
   filterResults,
   summarize
-} from '../src/shared/analysis/engine.ts'
-import { ENGINE_VERSION } from '../src/shared/analysis/types.ts'
-import type { DetectionRow, StoredBatch } from '../src/shared/analysis/types.ts'
-import { AnalysisStore, resultCsv } from '../src/main/analysis/store.ts'
+} from '../packages/shared/analysis/engine.ts'
+import { ENGINE_VERSION } from '../packages/shared/analysis/types.ts'
+import type { DetectionRow, StoredBatch } from '../packages/shared/analysis/types.ts'
+import { AnalysisStore, resultCsv } from '../legacy/main/analysis/store.ts'
 function first(): DetectionRow {
   return detectionDemo().results[0]
 }
@@ -292,7 +292,7 @@ test('filtered CSV retains anomaly/review evidence and escapes spreadsheet formu
 })
 
 test('complete archive revalidates computed results and restores review history without overwriting local edits', async () => {
-  const { exportArchive, readArchive } = await import('../src/main/analysis/archive.ts')
+  const { exportArchive, readArchive } = await import('../legacy/main/analysis/archive.ts')
   const directory = await mkdtemp(join(tmpdir(), 'masspeclib2-archive-test-'))
   try {
     const original = batch()

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { encodePackage } from '../src/shared/dataPackage.ts'
+import { encodePackage } from '../packages/shared/dataPackage.ts'
 const [input, output] = process.argv.slice(2)
 if (!input || !output)
   throw new Error(

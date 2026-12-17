@@ -1,17 +1,17 @@
 {
   "extends": "@electron-toolkit/tsconfig/tsconfig.web.json",
   "include": [
-    "src/renderer/src/env.d.ts",
-    "src/renderer/src/**/*",
-    "src/renderer/src/**/*.vue",
-    "src/preload/*.d.ts"
+    "legacy/renderer/src/env.d.ts",
+    "legacy/renderer/src/**/*",
+    "legacy/renderer/src/**/*.vue",
+    "legacy/preload/*.d.ts"
   ],
   "compilerOptions": {
     "composite": true,
     "baseUrl": ".",
     "paths": {
       "@renderer/*": [
-        "src/renderer/src/*"
+        "legacy/renderer/src/*"
       ]
     },
     "allowImportingTsExtensions": true

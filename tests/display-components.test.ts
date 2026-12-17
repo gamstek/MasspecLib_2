@@ -28,7 +28,7 @@ test('actual detail templates render the scientific display regression cases', a
         }
       }
     ],
-    resolve: { alias: { '@renderer': resolve(root, 'src/renderer/src') } },
+    resolve: { alias: { '@renderer': resolve(root, 'legacy/renderer/src') } },
     server: { middlewareMode: true },
     appType: 'custom'
   })
@@ -156,7 +156,7 @@ test('actual detail templates render the scientific display regression cases', a
     await t.test(
       'liquid template fills particle size from column text and defaults unspecified retention units to minutes',
       async () => {
-        const liquidFile = '/src/renderer/src/components/LiquidMethods.vue'
+        const liquidFile = '/legacy/renderer/src/components/LiquidMethods.vue'
         const liquidProps = {
           editable: false,
           methods: [
@@ -185,7 +185,7 @@ test('actual detail templates render the scientific display regression cases', a
       }
     )
     await t.test('known seconds convert to minutes in the actual liquid template', async () => {
-      const html = await render('/src/renderer/src/components/LiquidMethods.vue', {
+      const html = await render('/legacy/renderer/src/components/LiquidMethods.vue', {
         editable: false,
         methods: [{ id: 1, retention_time: 120, retention_time_unit: 's', methodsLinks: [] }]
       })
@@ -195,7 +195,7 @@ test('actual detail templates render the scientific display regression cases', a
     await t.test(
       'the application has one full-width header followed by navigation and content',
       async () => {
-        const html = await render('/src/renderer/src/views/layout/Layout.vue', {})
+        const html = await render('/legacy/renderer/src/views/layout/Layout.vue', {})
         const header = html.indexOf('class="app-header"')
         const body = html.indexOf('class="workspace"')
         assert.ok(header >= 0 && body > header)
@@ -207,7 +207,7 @@ test('actual detail templates render the scientific display regression cases', a
     await t.test(
       'a method without spectra has no invented fragments, repeated mode or confidence',
       async () => {
-        const html = await render('/src/renderer/src/views/MsInfoTab.vue', props)
+        const html = await render('/legacy/renderer/src/views/MsInfoTab.vue', props)
         assert.doesNotMatch(html, /多个MS2碎片|MS2碎片谱峰|未指定；MS2碎片见谱图/)
         assert.equal((html.match(/data-field="采集模式"/g) ?? []).length, 1)
         assert.match(field(html, '来源备注'), /仪器维护后采集/)
@@ -217,7 +217,7 @@ test('actual detail templates render the scientific display regression cases', a
       }
     )
     await t.test('the concise MRM table retains real Q3, zero DP and method roles', async () => {
-      const html = await render('/src/renderer/src/views/MsInfoTab.vue', {
+      const html = await render('/legacy/renderer/src/views/MsInfoTab.vue', {
         ...props,
         msMethodData: [
           {
@@ -243,7 +243,7 @@ test('actual detail templates render the scientific display regression cases', a
     await t.test(
       'the real method table counts only spectra associated with its method',
       async () => {
-        const html = await render('/src/renderer/src/views/MsInfoTab.vue', {
+        const html = await render('/legacy/renderer/src/views/MsInfoTab.vue', {
           ...props,
           independentSpectrumCount: 2,
           independentSpectra: [

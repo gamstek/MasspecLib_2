@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { columnParticleSize } from '../../src/shared/scientificDisplay.ts'
+import { columnParticleSize } from '../../packages/shared/scientificDisplay.ts'
 export const MAPPING_VERSION = 'unified-20261015-to-ml2-4-v1'
 export const TAXONOMY_NAMESPACE = 'unified-consolidated-v2'
 export function json(value, fallback = null) { return typeof value === 'string' ? JSON.parse(value) : value ?? fallback }

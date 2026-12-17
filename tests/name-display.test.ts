@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { displayNameLines } from '../src/shared/scientificDisplay.ts'
+import { displayNameLines } from '../packages/shared/scientificDisplay.ts'
 test('list names prefer Chinese then distinct English and never repeat the same value', () => {
   assert.deepEqual(
     displayNameLines({

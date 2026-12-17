@@ -1,4 +1,21 @@
-# MasspecLib2：Windows 新手启动指南
+# MasspecLib2
+
+使用 Node.js 24 和 npm workspaces。第一次在根目录运行 `npm ci`，随后执行 `npm run build`。本地账号初始化与 SQLite 数据目录见 [Web 管理端说明](docs/admin-web.md)。
+
+| 工作区 | 入口 | 职责 |
+| --- | --- | --- |
+| `apps/admin-web` | `src/main.ts` | Vue Router、管理工作台、客户与交付 |
+| `apps/server` | `server.cjs` | HTTP、鉴权、文件库初始化、MSI 打包 |
+| `apps/client-desktop` | `src/main/index.ts` | 只面向客户的 Electron 应用 |
+| `packages/shared` | 按模块导入 | 谱图、查询、离线格式及校验 |
+| `packages/spectrum-ui` | 按组件导入 | 化合物详情、色谱图、质谱图及表格 |
+| `packages/delivery` | `server.cjs` | 文件谱库读写、交付、发布、来源更新 |
+
+`npm run typecheck` 检查前端和客户应用。`npm run admin:test`、`npm run delivery:test` 验证服务和数据逻辑。构建后执行 `npm run admin:browser`、`npm run client:smoke` 验证浏览器和 Electron。`npm run build` 会检查浏览器和客户端产物中是否意外混入对方的接口。
+
+`legacy/` 隔离旧双端 Electron 兼容工程，使用 `npm run db:gen` 和 `npm run legacy:build` 单独构建。以下仅为该版本的启动说明。
+
+## 旧版 Windows 启动指南
 
 **这份包用于在 Windows 电脑上打开管理员端，连接公司已有服务器。**
 

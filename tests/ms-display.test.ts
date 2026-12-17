@@ -9,7 +9,7 @@ import {
   energyTypeText,
   acquisitionRows,
   type SpectrumDisplay
-} from '../src/shared/scientificDisplay.ts'
+} from '../packages/shared/scientificDisplay.ts'
 
 test('a scan mode alone never asserts the existence of fragment peaks', () => {
   for (const mode of ['MS2', 'MS/MS', 'LC-MS/MS', 'MS1', 'MRM', undefined]) {

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {categoryKey, recordKey, classificationPlan, classificationWhere, classificationMembership, localCatalog, displayLibrary} from '../src/shared/classification.mjs'
+import {categoryKey, recordKey, classificationPlan, classificationWhere, classificationMembership, localCatalog, displayLibrary} from '../packages/shared/classification.mjs'
 const cat=(id,code,parent=null,axis='application',ns='local')=>({id,namespace:ns,category_code:code,parent_code:parent,category_name:code,axis})
 const catalog=[cat(1,'pesticide'),cat(2,'insecticide','pesticide')]
 const project={database_name:'project',categories:[cat(8,'insecticide',null,'source_taxonomy','tender'),cat(9,'child','insecticide','source_taxonomy','tender')]}

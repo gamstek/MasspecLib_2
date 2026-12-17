@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { validateDatabaseIdentity, validateDatabaseTarget, validateDatabaseStartupIdentity } from '../src/shared/databaseTarget.ts'
+import { validateDatabaseIdentity, validateDatabaseTarget, validateDatabaseStartupIdentity } from '../packages/shared/databaseTarget.ts'
 
 test('only MasspecLib2 target names are accepted', () => {
   for (const name of ['mspec_lib2', 'mspec_lib2_test_a'])

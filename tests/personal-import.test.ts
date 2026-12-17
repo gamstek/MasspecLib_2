@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PersonalLibrary, personalOwner, localPersonalOwner, tablePackage, readPersonalPackage, personalView } from '../src/shared/personalLibrary.ts'
-import { encodePackage } from '../src/shared/dataPackage.ts'
+import { PersonalLibrary, personalOwner, localPersonalOwner, tablePackage, readPersonalPackage, personalView } from '../packages/shared/personalLibrary.ts'
+import { encodePackage } from '../packages/shared/dataPackage.ts'
 
 test('damaged batches remain recoverable without blocking healthy batches; trash restores exact bytes', () => {
   const root = mkdtempSync(join(tmpdir(), 'masspec-recovery-'))

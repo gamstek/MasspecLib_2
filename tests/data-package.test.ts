@@ -9,7 +9,7 @@ import {
   contentHash,
   hasEntityProvenance,
   type DataPackage
-} from '../src/shared/dataPackage.ts'
+} from '../packages/shared/dataPackage.ts'
 function example(): DataPackage {
   return JSON.parse(readFileSync('examples/synthetic-source.json', 'utf8'))
 }

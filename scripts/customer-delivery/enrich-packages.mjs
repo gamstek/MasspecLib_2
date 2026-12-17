@@ -1,10 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
-import { normalizeAcquisition, lcFlowRate, acquisitionFields } from '../../src/shared/acquisitionParameters.mjs'
-import { lcTemperature } from '../../src/shared/lcTemperature.ts'
-import { retentionConditions } from '../../src/shared/lcRetention.ts'
-import { encodePackage, validatePackage } from '../../src/shared/dataPackage.ts'
+import { normalizeAcquisition, lcFlowRate, acquisitionFields } from '../../packages/shared/acquisitionParameters.mjs'
+import { lcTemperature } from '../../packages/shared/lcTemperature.ts'
+import { retentionConditions } from '../../packages/shared/lcRetention.ts'
+import { encodePackage, validatePackage } from '../../packages/shared/dataPackage.ts'
 const [input, output] = process.argv.slice(2)
 if (!input || !output || path.resolve(input) === path.resolve(output)) throw new Error('请提供原始JSON数据包路径和独立输出目录')
 const original = fs.readFileSync(input), data = JSON.parse(original), originalHash = createHash('sha256').update(original).digest('hex')

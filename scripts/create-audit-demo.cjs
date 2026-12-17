@@ -47,10 +47,10 @@ async function main() {
     const fixture = {}
     for (const table of order) fixture[table] = (await db.query('SELECT * FROM `' + table + '`'))[0]
     const schema = fs.readFileSync('prisma/masspeclib2-initialize.sql', 'utf8'),
-      extension = fs.readFileSync('src/main/audit/experiment-schema.sql', 'utf8'),
+      extension = fs.readFileSync('legacy/main/audit/experiment-schema.sql', 'utf8'),
       demo = JSON.parse(fs.readFileSync('examples/analysis/检测结果演示_15条.json', 'utf8'))
     fs.copyFileSync(
-      'src/main/audit/experiment-schema.sql',
+      'legacy/main/audit/experiment-schema.sql',
       path.join(target, '可选实验扩展结构1.sql')
     )
     const image =

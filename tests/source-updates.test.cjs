@@ -4,11 +4,11 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http
 const {randomUUID}=require('node:crypto')
 const {DatabaseSync}=require('node:sqlite')
 const {fixture}=require('./fixtures/lds-fixture.cjs')
-const {FileLibraries}=require('../scripts/customer-delivery/file-libraries.cjs')
-const {parseGNPS}=require('../scripts/customer-delivery/gnps-record.cjs')
-const {hash}=require('../scripts/customer-delivery/massbank-record.cjs')
-const {createService}=require('../scripts/customer-delivery/server.cjs')
-const {sourceUpdates}=require('../scripts/customer-delivery/source-updates.cjs')
+const {FileLibraries}=require('../packages/delivery/file-libraries.cjs')
+const {parseGNPS}=require('../packages/delivery/gnps-record.cjs')
+const {hash}=require('../packages/delivery/massbank-record.cjs')
+const {createService}=require('../packages/delivery/server.cjs')
+const {sourceUpdates}=require('../packages/delivery/source-updates.cjs')
 const {EventEmitter}=require('node:events')
 const sample=(id=1,extra={})=>({spectrum_id:'CCMSLIB'+String(id).padStart(10,'0'),Compound_Name:'Fixture chemical',
   peaks_json:JSON.stringify([[101,55+id]]),ms_level:'2',Ion_Mode:'Positive',Adduct:'[M+H]+',Precursor_MZ:'179.07',
@@ -41,7 +41,8 @@ test('a scheduled task resumes its failed batch and cannot delete its last succe
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'source-scheduled-'))
  const root=path.join(directory,'source-updates')
  const jobs=[]
- const updates=sourceUpdates({directory,fileOp:async method=>method==='list'?[]:{},
+ let now=Date.now()
+ const updates=sourceUpdates({directory,clock:()=>now,fileOp:async method=>method==='list'?[]:{},
    spawnJob(_node,args) {
      const child = new EventEmitter()
      child.stderr = new EventEmitter()
@@ -51,6 +52,8 @@ test('a scheduled task resumes its failed batch and cannot delete its last succe
    }})
  t.after(()=>{updates.close();fs.rmSync(directory,{recursive:true,force:true})})
  const task=await updates.configure({sourceId:'59',scope:'官方当前版本',libraryId:'file:test',intervalHours:24})
+ assert.ok(Date.parse(task.nextRunAt)>now)
+ now=Date.parse(task.nextRunAt)
  await updates.tick()
  assert.equal(jobs.length,1)
  const good=jobs[0]
@@ -81,7 +84,8 @@ test('automatic downloads enter a readable read-only library without publication
  const files=new FileLibraries(path.join(directory,'registry'))
  const {libraryId,title}=files.ensureSourceArchive({uploadRoot:directory})
  const jobs=[]
- const updates=sourceUpdates({directory,fileOp:async (method,input)=>files[method](input),
+ let now=Date.now()
+ const updates=sourceUpdates({directory,clock:()=>now,fileOp:async (method,input)=>files[method](input),
   archive:{libraryId,title,ensure:async()=>files.ensureSourceArchive({uploadRoot:directory}),
     write:async input=>files.archiveSourceBatch(input)},
   spawnJob(_node,args){
@@ -93,6 +97,8 @@ test('automatic downloads enter a readable read-only library without publication
   }})
  t.after(()=>{updates.close();fs.rmSync(directory,{recursive:true,force:true})})
  const task=await updates.configure({sourceId:'59',scope:'官方当前版本',intervalHours:24})
+ assert.ok(Date.parse(task.nextRunAt)>now)
+ now=Date.parse(task.nextRunAt)
  await updates.tick()
  const batch=jobs[0]
  const candidate=parseGNPS(sample(),'v1','LEAFBOT')
@@ -125,7 +131,7 @@ test('GNPS comparison ignores export membership/order but detects scientific rev
 })
 
 test('MultiMS2 source numbers are scoped to the actual acquisition', () => {
- const {parsePublishedSpectrum}=require('../scripts/customer-delivery/source-upload.cjs')
+ const {parsePublishedSpectrum}=require('../packages/delivery/source-upload.cjs')
  const config={adapter:'file',sourceId:'69',sourceName:'MultiMS²'}
  const metadata={format:'mgf',version:'test'}
  const record=(scan, intensity) => parsePublishedSpectrum([
@@ -141,7 +147,7 @@ test('MultiMS2 source numbers are scoped to the actual acquisition', () => {
 })
 
 test('MSP preserves peak annotations containing semicolons between peak columns', () => {
- const {parsePublishedSpectrum}=require('../scripts/customer-delivery/source-upload.cjs')
+ const {parsePublishedSpectrum}=require('../packages/delivery/source-upload.cjs')
  const text='Name: Fixture\nNum Peaks: 2\n100.1 70 "reference; second note"; 101.2 30 "isotope; another note"'
  const record=parsePublishedSpectrum(text,{adapter:'file',sourceId:'45',sourceName:'KI-GIAR'},{format:'msp'})
  assert.deepEqual(record.record.spectra[0].peaks,[{mz:100.1,intensity:70},{mz:101.2,intensity:30}])
@@ -220,7 +226,7 @@ test('confirmed review candidates can be staged and published',()=>{
   const files=new FileLibraries(path.join(root,'libraries')),entry=files.register(origin),libraryId=entry.libraryId
   files.mutate({libraryId,action:'delete',id:1,revision:entry.revision})
   const batchId=randomUUID(),folder=path.join(root,'source-updates','batches',batchId);fs.mkdirSync(folder,{recursive:true})
-  const candidate=require('../scripts/customer-delivery/massbank-record.cjs').parseRecord(source,'fixture')
+  const candidate=require('../packages/delivery/massbank-record.cjs').parseRecord(source,'fixture')
   fs.writeFileSync(path.join(folder,'batch.json'),JSON.stringify({adapter:'massbank',scope:'AAFC',batchId,libraryId,version:'fixture',count:1,compounds:1,invalid:0}))
   const db=new DatabaseSync(path.join(folder,'candidates.sqlite'));db.exec('CREATE TABLE candidates(accession TEXT PRIMARY KEY,payload TEXT);CREATE TABLE invalid(line INTEGER,reason TEXT)');db.prepare('INSERT INTO candidates VALUES(?,?)').run(candidate.accession,JSON.stringify(candidate));db.close()
   const compared=files.sourceCompare({libraryId,batchFolder:folder});assert.equal(compared.rows[0].status,'review')
@@ -231,9 +237,9 @@ test('confirmed review candidates can be staged and published',()=>{
 
 test('new source publish commands stage privately and replay through explicit publication',async()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'source-pending-')),crypto=require('node:crypto'),ts=require('typescript'),vm=require('node:vm')
- const source=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/main/services/pendingChanges.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const source=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../legacy/main/services/pendingChanges.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  let actor='a',writes=0
- const module={exports:{}},deps={electron:{app:{getPath:()=>root},dialog:{}},'node:async_hooks':require('node:async_hooks'),'node:crypto':crypto,'node:fs':fs,'node:path':path,'../../shared/editDrafts.mjs':require('../src/shared/editDrafts.mjs'),'../delivery':{adminEditIdentity:()=>({owner:actor,session:1})}}
+ const module={exports:{}},deps={electron:{app:{getPath:()=>root},dialog:{}},'node:async_hooks':require('node:async_hooks'),'node:crypto':crypto,'node:fs':fs,'node:path':path,'../../../packages/shared/editDrafts.mjs':require('../packages/shared/editDrafts.mjs'),'../delivery':{adminEditIdentity:()=>({owner:actor,session:1})}}
  vm.runInNewContext(source,{exports:module.exports,module,require:name=>deps[name],Buffer,structuredClone})
  const api=module.exports,input={taskId:'one',batchId:randomUUID(),revision:'revision',selected:['CCMSLIB0001']}
  try{
@@ -255,7 +261,7 @@ test('uploaded MSP batches are parsed and compared before publication',async()=>
 
 
 test('upload parsers retain original, reject malformed peaks, preserve unknown metadata and stable repeat identity',()=>{
- const {saveUpload}=require('../scripts/customer-delivery/source-upload.cjs')
+ const {saveUpload}=require('../packages/delivery/source-upload.cjs')
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'upload-parser-'))
  const content='Name: Good\nInChIKey: AAAAAAAAAAAAAA-BBBBBBBBBB-C\nNum Peaks: 2\n101 20\n102 30\n\nName: Bad\nNum Peaks: 1\n-1 20\n'
  try{
@@ -267,7 +273,7 @@ test('upload parsers retain original, reject malformed peaks, preserve unknown m
   assert.equal(JSON.parse(fs.readFileSync(path.join(root,'batches',a.batchId,'progress.json'),'utf8')).phase,'compare')
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 })
-const {saveUpload}=require('../scripts/customer-delivery/source-upload.cjs')
+const {saveUpload}=require('../packages/delivery/source-upload.cjs')
 test('re-uploading a published file finds existing spectra instead of adding duplicates',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'upload-repeat-')),origin=fixture(root),files=new FileLibraries(path.join(root,'libraries')),libraryId=files.register(origin).libraryId
  try{
@@ -289,7 +295,7 @@ test('legacy MassBank traceback becomes a short status and preserves the last co
  const task={id:randomUUID(),sourceId:'1',scope:'AAFC',libraryId:'file:fixture',enabled:true,batchId,
    spectra:950,error:'检查未完成：ExperimentalWarning\nTraceback\nhttp.client.IncompleteRead: truncated'}
  fs.writeFileSync(path.join(data,'tasks.json'),JSON.stringify([task]))
- const {sourceUpdates}=require('../scripts/customer-delivery/source-updates.cjs')
+ const {sourceUpdates}=require('../packages/delivery/source-updates.cjs')
  const list=await sourceUpdates({directory,fileOp:async()=>[]}).list()
  assert.equal(list.tasks[0].batchId,batchId)
  assert.equal(list.tasks[0].spectra,950)

@@ -17,7 +17,7 @@ extraResources:
     to: database/masspeclib2-initialize.sql
   - from: prisma/masspeclib2-initialize.sql.manifest.json
     to: database/masspeclib2-initialize.sql.manifest.json
-  - from: src/main/audit/experiment-schema.sql
+  - from: legacy/main/audit/experiment-schema.sql
     to: database/experiment-schema-v1.sql
 asarUnpack:
   - resources/**

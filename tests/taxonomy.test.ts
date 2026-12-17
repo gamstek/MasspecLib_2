@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { validateCatalog, taxonomyKey, descendantCodes, buildCategoryTree, categoryPath } from '../src/shared/taxonomy.ts'
+import { validateCatalog, taxonomyKey, descendantCodes, buildCategoryTree, categoryPath } from '../packages/shared/taxonomy.ts'
 const catalog = [
   { namespace: 'unified-v2', axis: 'application', category_code: 'pesticides', category_name: '农药及农残' },
   { namespace: 'unified-v2', axis: 'application', category_code: 'insecticides', category_name: '杀虫剂', parent_code: 'pesticides' },

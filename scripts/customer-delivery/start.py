@@ -18,14 +18,14 @@ def main():
     config = json.loads(config_file.read_text(encoding='utf-8'))
     directory = Path(config['directory'])
     project = Path(config['project'])
-    server = project / 'scripts/customer-delivery/server.cjs'
+    server = project / 'packages/delivery/server.cjs'
     lock = directory / 'service.lock'
 
     if lock.is_file():
         try:
             pid = int(lock.read_text())
             cmdline = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
-            if any(arg.endswith(b'customer-delivery/server.cjs') for arg in cmdline):
+            if any(arg.endswith((b'customer-delivery/server.cjs', b'packages/delivery/server.cjs')) for arg in cmdline):
                 print(json.dumps({'status': 'already-running', 'pid': pid}))
                 return
         except (OSError, ValueError):

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import { createHash } from 'node:crypto'
-import { encodePackage, validateGroup, canonicalStringify } from '../../src/shared/dataPackage.ts'
+import { encodePackage, validateGroup, canonicalStringify } from '../../packages/shared/dataPackage.ts'
 const [input,output]=process.argv.slice(2)
 if(!input||!output)throw new Error('Usage: package-staging.mjs <export directory> <new package directory>')
 const report=JSON.parse(fs.readFileSync(path.join(input,'staging-export-report.json'),'utf8'))

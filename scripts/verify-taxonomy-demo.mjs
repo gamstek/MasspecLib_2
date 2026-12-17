@@ -4,9 +4,9 @@ import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import mysql from 'mysql2/promise'
 import { createServer } from 'vite'
-import { decodePackage } from '../src/shared/dataPackage.ts'
-import { taxonomyKey } from '../src/shared/taxonomy.ts'
-import { validateDatabaseTarget } from '../src/shared/databaseTarget.ts'
+import { decodePackage } from '../packages/shared/dataPackage.ts'
+import { taxonomyKey } from '../packages/shared/taxonomy.ts'
+import { validateDatabaseTarget } from '../packages/shared/databaseTarget.ts'
 import { DEMO_DATABASE } from './create-taxonomy-demo.mjs'
 
 const directory = resolve(process.argv[2] ?? 'outputs/分类功能演示库')
@@ -40,9 +40,9 @@ try {
   server = await createServer({ configFile: false, root: process.cwd(), server: { middlewareMode: true },
     appType: 'custom', optimizeDeps: { noDiscovery: true }, ssr: { external: ['@prisma/adapter-mariadb', 'mariadb', 'mysql2', 'xlsx'] } })
   const module = file => server.ssrLoadModule('/' + file)
-  const configuration = await module('src/main/databaseConfig.ts')
+  const configuration = await module('legacy/main/databaseConfig.ts')
   configuration.setDatabaseConfigDirectory(temporary)
-  const initialization = await module('src/main/databaseInitialization.ts')
+  const initialization = await module('legacy/main/databaseInitialization.ts')
   if (!tables.length) {
     const result = await initialization.initializeDatabase(join(directory, 'masspeclib2-initialize.sql'), { config, configPath })
     assert.equal(result.ok, true, JSON.stringify(result))
@@ -54,10 +54,10 @@ try {
     assert(existing.every(item => item.package_id === data.packageId), '现有数据库含其他数据包，拒绝使用')
     check('复用已初始化的独立演示库', metadata[0])
   }
-  registry = await module('src/main/federation/registry.ts')
+  registry = await module('legacy/main/federation/registry.ts')
   entry = registry.connection(registry.getState().primaryId)
-  clients = await module('src/main/database.ts')
-  const exchange = await module('src/main/services/dataExchange.ts')
+  clients = await module('legacy/main/database.ts')
+  const exchange = await module('legacy/main/services/dataExchange.ts')
   const scoped = operation => clients.withDatabase(entry.id, true, operation)
   const path = join(directory, '分类功能演示包.msldata')
   const preview = await scoped(() => exchange.previewDataPackage(path))
@@ -71,8 +71,8 @@ try {
   assert.equal(secondImport.imported, 0)
   assert.equal(secondImport.skipped, 8)
   check('重复导入跳过相同数据，未产生重复记录', { imported: 0, skipped: 8 })
-  const federation = await module('src/main/federation/service.ts')
-  const adapters = await module('src/main/federation/adapters.ts')
+  const federation = await module('legacy/main/federation/service.ts')
+  const adapters = await module('legacy/main/federation/adapters.ts')
   const ipc = new Map()
   federation.registerFederationIPC({ handle(channel, handler) { ipc.set(channel, handler) } })
   const all = await federation.federatedList({})
@@ -143,7 +143,7 @@ try {
   check('详情保留谱峰、谱图方法关联、柱参数和全部液相梯度', { spectra, peaks, liquid, steps })
   const target = all.list.find(item => item.main_name === '演示F·仅一级分类')
   const baseline = await adapters.detail(target.ref)
-  const edits = await module('src/main/services/compoundDetails.ts')
+  const edits = await module('legacy/main/services/compoundDetails.ts')
   const save = detail => scoped(() => edits.saveCompoundDetails({
     compound: detail.compound, classIdList: [], customClassIdList: [],
     compoundMsMethodList: detail.methods, compoundLcMethodList: detail.lcMethods,

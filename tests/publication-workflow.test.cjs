@@ -1,8 +1,8 @@
 const {test}=require('node:test'), assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto'),vm=require('node:vm')
-const {Store}=require('../scripts/customer-delivery/store.cjs')
-const {createLibrary, projectRecord}=require('../scripts/customer-delivery/file-libraries.cjs')
-const {createService}=require('../scripts/customer-delivery/server.cjs')
-const {normalizePolicy}=require('../scripts/customer-delivery/policy.cjs')
+const {Store}=require('../packages/delivery/store.cjs')
+const {createLibrary, projectRecord}=require('../packages/delivery/file-libraries.cjs')
+const {createService}=require('../packages/delivery/server.cjs')
+const {normalizePolicy}=require('../packages/delivery/policy.cjs')
 test('publishing a new import creates one searchable server library and restores the same receipt',async()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'new-import-test-'))
  const uploadRoot=path.join(root,'uploads')
@@ -87,9 +87,9 @@ test('pending changes are private, persist input, replay once, and keep partial 
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'pending-test-'))
  let actor='admin-a',writes=0
  const ts=require('typescript')
- const src=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/main/services/pendingChanges.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const src=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../legacy/main/services/pendingChanges.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const module={exports:{}}
- const deps={electron:{app:{getPath:()=>root},dialog:{}},'node:async_hooks':require('node:async_hooks'),'node:crypto':crypto,'node:fs':fs,'node:path':path,'../../shared/editDrafts.mjs':require('../src/shared/editDrafts.mjs'),'../delivery':{adminEditIdentity:()=>({owner:actor,session:1})}}
+ const deps={electron:{app:{getPath:()=>root},dialog:{}},'node:async_hooks':require('node:async_hooks'),'node:crypto':crypto,'node:fs':fs,'node:path':path,'../../../packages/shared/editDrafts.mjs':require('../packages/shared/editDrafts.mjs'),'../delivery':{adminEditIdentity:()=>({owner:actor,session:1})}}
  vm.runInNewContext(src,{exports:module.exports,module,require:name=>{if(!deps[name])throw Error(name);return deps[name]},Buffer,structuredClone})
  const api=module.exports
  try{
