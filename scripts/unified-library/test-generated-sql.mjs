@@ -1,4 +1,4 @@
-import mysql from 'mysql2/promise';import fs from 'node:fs';import { splitInitializationSql } from '../../src/shared/initializationSql.ts';
+import mysql from 'mysql2/promise';import fs from 'node:fs';import { splitInitializationSql } from '../../packages/shared/initializationSql.ts';
 const dir='outputs/统一谱库适配/小样本_v2/sql'; const db=await mysql.createConnection({host:'127.0.0.1',port:44715,user:'root',multipleStatements:false,charset:'utf8mb4'}); const name='mspec_lib2_taxonomy_test_20261016'; await db.query(`DROP DATABASE IF EXISTS ${name}`);await db.query(`CREATE DATABASE ${name} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);await db.query(`USE ${name}`);
 for(const q of splitInitializationSql(fs.readFileSync(dir+'/00_初始化空库.sql','utf8')))await db.query(q)
 const body=fs.readFileSync(dir+'/01_导入转换数据.sql','utf8').replace(/^.*?DELIMITER \$\$\n/s,'').replace(/\nDELIMITER ;\s*$/s,'');for(const q of body.split('$$').map(x=>x.trim()).filter(Boolean))await db.query(q)

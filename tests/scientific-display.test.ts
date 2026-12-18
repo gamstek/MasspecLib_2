@@ -10,7 +10,7 @@ import {
   energyText,
   acquisitionRows,
   liquidConditionRows
-} from '../src/shared/scientificDisplay.ts'
+} from '../packages/shared/scientificDisplay.ts'
 test('display decimal padding is removed without changing source text or rounding digits', () => {
   assert.equal(numericText('335.0520000000'), '335.052')
   assert.equal(numericText('1.800'), '1.8')

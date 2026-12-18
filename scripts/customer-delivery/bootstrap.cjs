@@ -3,8 +3,8 @@ const fs = require('node:fs'), path = require('node:path'), crypto = require('no
 const { isIP } = require('node:net')
 const project = process.env.MSL_PROJECT || '/workspace/ptk-master2', base = process.env.MSL_SERVER || '/workspace/mysql-masspeclib2'
 const directory = path.resolve(process.env.MSL_DELIVERY_DIR || path.join(base, 'customer-delivery')), requireProject = createRequire(path.join(project, 'package.json'))
-const { Store } = require('./store.cjs')
-const { companyDeliveryEndpoint, normalizeDeliveryEndpoint } = require('../../src/shared/deliveryEndpoint.mjs')
+const { Store } = require('../../packages/delivery/store.cjs')
+const { companyDeliveryEndpoint, normalizeDeliveryEndpoint } = require('../../packages/shared/deliveryEndpoint.mjs')
 async function main() {
   const company = process.argv.includes('--company')
   const publicUrl = new URL(normalizeDeliveryEndpoint(company ? companyDeliveryEndpoint : (process.env.MSL_DELIVERY_URL || 'https://192.168.3.92:8443')))
@@ -47,9 +47,9 @@ async function main() {
   const store = new Store(directory), adminPassword = crypto.randomBytes(18).toString('base64url')
   await store.createUser({ username: 'masspec_admin', password: adminPassword, role: 'admin' })
   fs.writeFileSync(path.join(directory, 'initial-admin-login.txt'), `MasspecLib2 管理员软件账号（不是SSH账号）\n账号：masspec_admin\n密码：${adminPassword}\n首次登录后请修改密码。\n`, { mode: 0o600 })
-  requireProject('esbuild').buildSync({ stdin: { contents: `export {analyseRow} from './src/shared/analysis/engine.ts'; export {normalizeDetectionPackage} from './src/shared/analysis/input.ts'; export {ENGINE_VERSION} from './src/shared/analysis/types.ts'`, resolveDir: project }, bundle: true, platform: 'node', format: 'cjs', outfile: path.join(directory, 'engine.cjs') })
+  requireProject('esbuild').buildSync({ stdin: { contents: `export {analyseRow} from './packages/shared/analysis/engine.ts'; export {normalizeDetectionPackage} from './packages/shared/analysis/input.ts'; export {ENGINE_VERSION} from './packages/shared/analysis/types.ts'`, resolveDir: project }, bundle: true, platform: 'node', format: 'cjs', outfile: path.join(directory, 'engine.cjs') })
   const databaseUploadRoot = path.resolve(process.env.MSL_UPLOAD_ROOT || path.join(directory, 'uploads'))
-  const { parseAdminWorkspace } = require('../../src/shared/adminWorkspace.mjs')
+  const { parseAdminWorkspace } = require('../../packages/shared/adminWorkspace.mjs')
   const workspace = parseAdminWorkspace({ schemaVersion: 1, libraries: [], defaultLibrary: null,
     columns: ['name_en','cas','formula','ionModes','sources','database','mrm1','mrm2'],
     pageSize: 50, navigationWidth: 240, expandedCategories: [], openMenus: ['databases','quality','groups','categories'] })

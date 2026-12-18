@@ -5,7 +5,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import mysql from 'mysql2/promise'
-import { encodePackage, decodePackage } from '../src/shared/dataPackage.ts'
+import { encodePackage, decodePackage } from '../packages/shared/dataPackage.ts'
 
 async function main(): Promise<void> {
   const runtime = JSON.parse(
@@ -19,8 +19,8 @@ async function main(): Promise<void> {
   const work = resolve('test-results')
   await mkdir(work, { recursive: true })
   if (roundtripMode) {
-    const { importDataPackage, exportDataPackage } = require('../src/main/services/dataExchange.ts')
-    const { prisma } = require('../src/main/database.ts')
+    const { importDataPackage, exportDataPackage } = require('../legacy/main/services/dataExchange.ts')
+    const { prisma } = require('../legacy/main/database.ts')
     try {
       const result = await importDataPackage(process.argv[3])
       assert.equal(result.imported, 1)
@@ -58,15 +58,15 @@ async function main(): Promise<void> {
       await admin.query(`DROP DATABASE IF EXISTS ${name}`)
       await admin.query(`CREATE DATABASE ${name} CHARACTER SET utf8mb4`)
     }
-    const { initializeDatabase } = require('../src/main/databaseInitialization.ts')
+    const { initializeDatabase } = require('../legacy/main/databaseInitialization.ts')
     const initialized = await initializeDatabase(resolve('prisma/masspeclib2-initialize.sql'))
     assert.equal(initialized.ok, true, JSON.stringify(initialized))
     const refused = await initializeDatabase(resolve('prisma/masspeclib2-initialize.sql'))
     assert.equal(refused.ok, false)
     record('初始化成功及非空库拒绝')
-    const exchange = require('../src/main/services/dataExchange.ts')
-    const details = require('../src/main/services/compoundDetails.ts')
-    prisma = require('../src/main/database.ts').prisma
+    const exchange = require('../legacy/main/services/dataExchange.ts')
+    const details = require('../legacy/main/services/compoundDetails.ts')
+    prisma = require('../legacy/main/database.ts').prisma
     const example = JSON.parse(await readFile('examples/synthetic-source.json', 'utf8'))
     const input = resolve(work, 'synthetic.msldata')
     await writeFile(input, encodePackage(example))
@@ -93,7 +93,7 @@ async function main(): Promise<void> {
     const item = await prisma.lc_methods_items.findFirstOrThrow()
     assert.equal(item.flow_rate, 0)
     record('重复峰、十进制文本、高强度、负 CE、零和未知单位保真')
-    const listing = require('../src/main/services/compoundList.ts')
+    const listing = require('../legacy/main/services/compoundList.ts')
     assert.equal((await listing.listCompounds({ spectrumKind: 'numeric', polarity: 2 })).total, 1)
     assert.equal((await listing.listCompounds({ spectrumKind: 'image' })).total, 0)
     assert.equal((await listing.listCompounds({ polarity: 1 })).total, 0)
@@ -191,7 +191,7 @@ async function main(): Promise<void> {
     assert.equal(protectedUndo.conflicts.length, 1)
     assert.equal((await prisma.ms_methods.findFirstOrThrow()).ms_mode, null)
     record('编辑修订冲突与人工修改后的撤销保护')
-    const legacy = require('../src/main/services/legacySpectra.ts')
+    const legacy = require('../legacy/main/services/legacySpectra.ts')
     const templateRow = {
       spectrumId: 'template-1',
       compoundId: compound.id,

@@ -5,8 +5,8 @@ const path = require('node:path')
 const os = require('node:os')
 const http = require('node:http')
 const { randomUUID } = require('node:crypto')
-const { createService } = require('../scripts/customer-delivery/server.cjs')
-const { FileLibraries } = require('../scripts/customer-delivery/file-libraries.cjs')
+const { createService } = require('../packages/delivery/server.cjs')
+const { FileLibraries } = require('../packages/delivery/file-libraries.cjs')
 const { fixture } = require('./fixtures/lds-fixture.cjs')
 
 test('SQLite upload writes a complete validated file and only registers it after explicit publication', async () => {

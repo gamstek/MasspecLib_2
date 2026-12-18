@@ -21,8 +21,8 @@
   },
   "include": [
     "electron.vite.config.*",
-    "src/main/**/*",
-    "src/preload/**/*",
+    "legacy/main/**/*",
+    "legacy/preload/**/*",
     "src/generated/prisma/**/*"
   ]
 }

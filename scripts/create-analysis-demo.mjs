@@ -1,9 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import XLSX from 'xlsx'
-import { detectionDemo } from '../src/shared/analysis/demo.ts'
-import { normalizeDetectionPackage, CSV_HEADERS } from '../src/shared/analysis/input.ts'
-import { analysePackage } from '../src/shared/analysis/engine.ts'
+import { detectionDemo } from '../packages/shared/analysis/demo.ts'
+import { normalizeDetectionPackage, CSV_HEADERS } from '../packages/shared/analysis/input.ts'
+import { analysePackage } from '../packages/shared/analysis/engine.ts'
 const directory = resolve(process.argv[2] ?? 'examples/analysis')
 mkdirSync(directory, { recursive: true })
 const data = normalizeDetectionPackage(detectionDemo()),

@@ -1,0 +1,26 @@
+{
+  "name": "@masspec/admin-web",
+  "private": true,
+  "version": "2.8.67",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test src/features/library/import.test.mjs"
+  },
+  "dependencies": {
+    "@masspec/shared": "*",
+    "@masspec/spectrum-ui": "*",
+    "@element-plus/icons-vue": "^2.3.2",
+    "vue": "^3.5.21",
+    "vue-router": "^4.6.3",
+    "element-plus": "^2.6.3",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "vite": "^7.1.6",
+    "@vitejs/plugin-vue": "^6.0.1",
+    "vue-tsc": "^3.0.7",
+    "typescript": "^5.9.2"
+  }
+}

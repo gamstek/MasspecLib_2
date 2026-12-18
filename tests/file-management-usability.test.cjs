@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto')
-const {FileLibraries,createLibrary}=require('../scripts/customer-delivery/file-libraries.cjs'),{ClassificationService}=require('../scripts/customer-delivery/classification.cjs'),{mappingSuggestions}=require('../src/shared/classificationSuggestions.mjs')
+const {FileLibraries,createLibrary}=require('../packages/delivery/file-libraries.cjs'),{ClassificationService}=require('../packages/delivery/classification.cjs'),{mappingSuggestions}=require('../packages/shared/classificationSuggestions.mjs')
 test('managed file filters preserve zero polarity, match combined conditions and do not ignore unsupported checks',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'file-filters-')),source=path.join(root,'source.sqlite'),library=new FileLibraries(path.join(root,'managed'))
  const record=(id,polarity)=>({id,compound:{main_name:'Record '+id},ms:[{id,polarity,adduct:id==='1'?'[M-H]-':'[M+H]+'}],spectra:[{spectrum_type:id==='1'?'numeric':'image',polarity}],lc:[],sources:[{name:id==='1'?'Laboratory A':'Laboratory B'}],chromatograms:id==='1'?[{points:[[0,0],[1,1]]}]:[{image_base64:'data:image/png;base64,test'}],experiments:id==='1'?[{measurement:0,ratio:{observed:0}}]:[]})

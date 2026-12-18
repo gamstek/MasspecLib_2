@@ -1,4 +1,4 @@
-import { generateDeliveryWix } from '../../src/shared/deliveryInstaller.ts'
+import { generateDeliveryWix } from '../../packages/shared/deliveryInstaller.ts'
 
 const [application, output, identity, version, icon] = process.argv.slice(2)
 if (!application || !output || !/^[a-z0-9-]{1,80}$/.test(identity || '') || !version || !icon) {

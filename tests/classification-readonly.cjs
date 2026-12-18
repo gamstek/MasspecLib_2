@@ -1,7 +1,7 @@
 // Explicit opt-in smoke check. Reads registered libraries, writes only its new report/control directory.
 const fs=require('node:fs'),path=require('node:path'),mysql=require('mysql2/promise')
-const {ClassificationService}=require('../scripts/customer-delivery/classification.cjs')
-const {classificationPlan,classificationWhere,displayLibrary}=require('../src/shared/classification.mjs')
+const {ClassificationService}=require('../packages/delivery/classification.cjs')
+const {classificationPlan,classificationWhere,displayLibrary}=require('../packages/shared/classification.mjs')
 async function main(){
  const config=JSON.parse(fs.readFileSync('/workspace/mysql-masspeclib2/customer-delivery/config.json','utf8'))
  const credentials=JSON.parse(fs.readFileSync(config.databaseCredentials,'utf8'))

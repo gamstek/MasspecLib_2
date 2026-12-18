@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {queryOptions,matchesQuery,methodColumns} from '../src/shared/deliveryQuery.mjs'
+import {queryOptions,matchesQuery,methodColumns} from '../packages/shared/deliveryQuery.mjs'
 const r={id:'one',sourceKey:'library',compound:{main_name:'乙酰甲胺磷',name_en:'Acephate',image_base64:'secret'},ms:[{q1:184,q3:143,polarity:0},{q1:200,q3:100,polarity:1}]}
 
 test('Mass tolerance includes boundaries on one channel and never relaxes polarity',()=>{

@@ -1,0 +1,5 @@
+{
+  "extends":"@electron-toolkit/tsconfig/tsconfig.web.json",
+  "include":["src/**/*","electron.vite.config.ts"],
+  "compilerOptions":{"types":["electron-vite/node","node"],"allowImportingTsExtensions":true,"noEmit":true,"moduleResolution":"Bundler","skipLibCheck":true}
+}

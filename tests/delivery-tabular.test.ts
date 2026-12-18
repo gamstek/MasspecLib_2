@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as XLSX from 'xlsx'
-import { deliveryTabular } from '../src/shared/deliveryTabular.ts'
+import { deliveryTabular } from '../packages/shared/deliveryTabular.ts'
 test('linked-field Excel and CSV exports retain source parameter units, defaults and method ownership', () => {
   const data = { manifest: { fieldLabels: { compound: { main_name: '名称' }, ms: { cur: '气帘气 CUR', transition_label: 'MRM编号' } } }, records: [{ id: 'compound1', sourceTitle: '=HYPERLINK("x")', compound: { main_name: '=1+1' }, ms: [{ id: 'm1', transition_label: 'MRM1', cur: { value: 30, unit: 'psi', unit_source: 'default' } }], lc: [{ id: 'l1', column_temperature_text: '室温' }] }] }
   const bytes = deliveryTabular(data, 'xlsx', true), book = XLSX.read(bytes, { type: 'buffer' })

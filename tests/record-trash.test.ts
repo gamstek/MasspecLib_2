@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PersonalLibrary, localPersonalOwner, personalView, tablePackage } from '../src/shared/personalLibrary.ts'
-import { LocalRecordTrash } from '../src/shared/localRecordTrash.mjs'
+import { PersonalLibrary, localPersonalOwner, personalView, tablePackage } from '../packages/shared/personalLibrary.ts'
+import { LocalRecordTrash } from '../packages/shared/localRecordTrash.mjs'
 
 test('personal record restore and purge retain other record IDs across restarts and batch trash', () => {
   const root=mkdtempSync(join(tmpdir(),'msl-record-trash-'))

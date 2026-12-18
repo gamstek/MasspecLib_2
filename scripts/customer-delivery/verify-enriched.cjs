@@ -85,7 +85,7 @@ async function comparePackage(c,database,pkg,meta){
  const metas=JSON.parse(fs.readFileSync(path.join(dir,'packages.json'),'utf8')),results=[]
  const c=await admin();let before
  try{[before]=await c.query('SELECT id,database_name,sha256 FROM mspec_lib2_catalog.libraries ORDER BY id')}finally{await c.end()}
- const {decodePackage,validatePackage}=await import('/workspace/ptk-master2/src/shared/dataPackage.ts')
+ const {decodePackage,validatePackage}=await import('/workspace/ptk-master2/packages/shared/dataPackage.ts')
  for(const meta of metas){
   console.log('START',meta.tag)
   const file=path.join(dir,meta.file),pkg=decodePackage(fs.readFileSync(file));validatePackage(pkg)

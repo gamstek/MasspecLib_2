@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
 const {DatabaseSync}=require('node:sqlite')
 const {fixture}=require('./fixtures/lds-fixture.cjs')
-const {FileLibraries}=require('../scripts/customer-delivery/file-libraries.cjs')
+const {FileLibraries}=require('../packages/delivery/file-libraries.cjs')
 
 test('an LDS without a complete marker can be checked, registered and read with 64-bit category IDs',t=>{
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'lds-format-'))

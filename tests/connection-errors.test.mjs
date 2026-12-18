@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {connectionError} from '../src/shared/connectionErrors.mjs'
+import {connectionError} from '../packages/shared/connectionErrors.mjs'
 test('Connection diagnostics identify the failed stage without exposing connection secrets',()=>{
  assert.match(connectionError({code:'ECONNREFUSED'},'connect',true),/SSH已连接.*数据库服务未响应/)
  assert.match(connectionError({errno:1045},'connect',true),/数据库账号验证失败/)

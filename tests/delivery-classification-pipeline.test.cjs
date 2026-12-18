@@ -1,9 +1,9 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto')
 const {DatabaseSync}=require('node:sqlite')
-const {FileLibraries,LibrarySnapshotBuilder}=require('../scripts/customer-delivery/file-libraries.cjs')
-const {normalizePolicy}=require('../scripts/customer-delivery/policy.cjs')
-const {classificationCatalog,classificationKey,classificationTree,projectClassification}=require('../src/shared/deliveryClassification.mjs')
-const {queryOptions,matchesQuery}=require('../src/shared/deliveryQuery.mjs')
+const {FileLibraries,LibrarySnapshotBuilder}=require('../packages/delivery/file-libraries.cjs')
+const {normalizePolicy}=require('../packages/delivery/policy.cjs')
+const {classificationCatalog,classificationKey,classificationTree,projectClassification}=require('../packages/shared/deliveryClassification.mjs')
+const {queryOptions,matchesQuery}=require('../packages/shared/deliveryQuery.mjs')
 const categories=[{category_id:1,category_code:'drugs',category_name:'药物',parent_id:null,axis:'application'},{category_id:2,category_code:'child',category_name:'药物子类',parent_id:1,axis:'application'}]
 function fixture(){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'unified-adapter-')),file=path.join(root,'统一交付库.sqlite'),db=new DatabaseSync(file)

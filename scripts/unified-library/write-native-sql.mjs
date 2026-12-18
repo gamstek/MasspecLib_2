@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { once } from 'node:events'
 import { createHash } from 'node:crypto'
-import { decodePackage, contentHash, hasEntityProvenance } from '../../src/shared/dataPackage.ts'
+import { decodePackage, contentHash, hasEntityProvenance } from '../../packages/shared/dataPackage.ts'
 const [input,output]=process.argv.slice(2)
 if(!input||!output)throw new Error('用法：node --experimental-strip-types scripts/unified-library/write-native-sql.mjs <已完成转换目录> <SQL输出目录>')
 const report=JSON.parse(fs.readFileSync(path.join(input,'conversion-report.json'),'utf8'))

@@ -1,6 +1,6 @@
 const fs = require('node:fs')
 const path = require('node:path')
-const { parseAdminWorkspace } = require('../../src/shared/adminWorkspace.mjs')
+const { parseAdminWorkspace } = require('../../packages/shared/adminWorkspace.mjs')
 
 // Prepare a reviewable configuration on stdout, using exact server paths.
 const registryFile = process.argv[2]

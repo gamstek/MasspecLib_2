@@ -1,6 +1,6 @@
 /* Windows source launcher: no credentials are embedded and no server data is modified. */
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), { spawn } = require('node:child_process')
-const { companyDeliveryEndpoint, normalizeDeliveryEndpoint } = require('../src/shared/deliveryEndpoint.mjs')
+const { companyDeliveryEndpoint, normalizeDeliveryEndpoint } = require('../packages/shared/deliveryEndpoint.mjs')
 const root = path.resolve(__dirname, '..'), runtime = path.join(root, '.runtime', 'novice')
 const fail = message => { throw new Error(message) }
 function readJSON(file) {
@@ -60,7 +60,7 @@ function inputHash() {
       else { hash.update(path.relative(root, p)); hash.update(fs.readFileSync(p)) }
     }
   }
-  for (const name of ['src', 'prisma']) visit(path.join(root, name))
+  for (const name of ['legacy', 'packages', 'prisma']) visit(path.join(root, name))
   for (const name of ['package.json', 'package-lock.json', 'electron.vite.config.ts', 'tsconfig.node.json', 'tsconfig.web.json', 'prisma.config.ts']) { hash.update(name); hash.update(fs.readFileSync(path.join(root, name))) }
   return hash.digest('hex')
 }
@@ -111,7 +111,7 @@ async function main() {
     const built = ['out/main/index.js', 'out/preload/index.js', 'out/renderer/index.html', 'src/generated/prisma/client.ts'].every(p => fs.existsSync(path.join(root, p)))
     if (!built || stamp(buildStamp).key !== inputHash() || process.argv.includes('--rebuild')) {
       console.log('[3/4] 生成程序并编译。这里只生成代码，不连接数据库。')
-      await npm(['run', 'db:gen']); await npm(['run', 'build'])
+      await npm(['run', 'db:gen']); await npm(['run', 'legacy:build'])
       writeStamp(buildStamp, { key: inputHash(), completedAt: new Date().toISOString() })
     } else console.log('[3/4] 程序已构建，跳过编译。')
     if (process.argv.includes('--prepare-only')) { console.log('准备完成；本次未打开软件窗口。'); return }

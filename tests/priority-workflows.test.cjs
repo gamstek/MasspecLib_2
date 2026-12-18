@@ -3,13 +3,13 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http')
 const {randomUUID,createHash}=require('node:crypto')
 const {DatabaseSync}=require('node:sqlite')
-const {createService}=require('../scripts/customer-delivery/server.cjs')
-const {FileLibraries}=require('../scripts/customer-delivery/file-libraries.cjs')
-const {buildDetailIndex}=require('../scripts/customer-delivery/lds-detail-index.cjs')
-const {publicationStore}=require('../scripts/customer-delivery/publication.cjs')
-const {saveUpload}=require('../scripts/customer-delivery/source-upload.cjs')
-const {sourceUpdates}=require('../scripts/customer-delivery/source-updates.cjs')
-const {prepare}=require('../scripts/customer-delivery/lds-sqlite.cjs')
+const {createService}=require('../packages/delivery/server.cjs')
+const {FileLibraries}=require('../packages/delivery/file-libraries.cjs')
+const {buildDetailIndex}=require('../packages/delivery/lds-detail-index.cjs')
+const {publicationStore}=require('../packages/delivery/publication.cjs')
+const {saveUpload}=require('../packages/delivery/source-upload.cjs')
+const {sourceUpdates}=require('../packages/delivery/source-updates.cjs')
+const {prepare}=require('../packages/delivery/lds-sqlite.cjs')
 const {fixture}=require('./fixtures/lds-fixture.cjs')
 
 function temporary(t) {
@@ -91,7 +91,7 @@ test('rebuilding a library index removes stale revisions after the new index is 
   const firstIndex=buildDetailIndex(files.root,first)
   const source=new DatabaseSync(file)
   try { source.prepare('UPDATE 化合物 SET 化合物名称=? WHERE 化合物ID=1').run('Compound 1 revised') } finally { source.close() }
-  const second={...first,sourceSignature:require('../scripts/customer-delivery/unified-sqlite.cjs').signature(file)}
+  const second={...first,sourceSignature:require('../packages/delivery/unified-sqlite.cjs').signature(file)}
   const secondIndex=buildDetailIndex(files.root,second)
   assert.notEqual(secondIndex,firstIndex)
   assert.equal(fs.existsSync(secondIndex),true)

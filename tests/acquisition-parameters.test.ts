@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { acquisitionView, normalizeAcquisition, lcFlowRate, quantityText } from '../src/shared/acquisitionParameters.mjs'
-import { retentionObservations } from '../src/shared/lcRetention.ts'
-import { lcTemperature } from '../src/shared/lcTemperature.ts'
+import { acquisitionView, normalizeAcquisition, lcFlowRate, quantityText } from '../packages/shared/acquisitionParameters.mjs'
+import { retentionObservations } from '../packages/shared/lcRetention.ts'
+import { lcTemperature } from '../packages/shared/lcTemperature.ts'
 test('source parser separates positive/negative IS, gas pressures and source temperature from original text', () => {
   const row = acquisitionView({ conditions: { transition_label: 'MRM5', method_source: '方法甲', ion_source_parameters_raw: '电喷雾电压（IS）：5500V/−4500V 碰撞气12psi\n气帘气（CUR）：35psi\n雾化气（GS1）：45psi\n辅助气压力（GS2）：55psi\n离子源温度（TEM）：500℃' } })
   assert.deepEqual(row.is_positive, { value: 5500, unit: 'V', unit_source: 'explicit' })

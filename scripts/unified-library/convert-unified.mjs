@@ -2,8 +2,8 @@ import mysql from 'mysql2/promise'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
-import { encodePackage, decodePackage, validateGroup, canonicalStringify, contentHash } from '../../src/shared/dataPackage.ts'
-import { validateCatalog } from '../../src/shared/taxonomy.ts'
+import { encodePackage, decodePackage, validateGroup, canonicalStringify, contentHash } from '../../packages/shared/dataPackage.ts'
+import { validateCatalog } from '../../packages/shared/taxonomy.ts'
 import { catalogFromRows, convertCompound, MAPPING_VERSION, json } from './mapping.mjs'
 const options = Object.fromEntries(process.argv.slice(2).map(x => { const i=x.indexOf('=');return i<0?[x,true]:[x.slice(0,i),x.slice(i+1)] }))
 if(!options['--database'] || !options['--output'] || (!options['--sample']&&!options['--all']))throw new Error('用法：npm run unified:convert -- --database=暂存库 --output=输出目录 --sample（或 --all）')

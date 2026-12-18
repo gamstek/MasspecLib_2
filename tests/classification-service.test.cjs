@@ -1,7 +1,7 @@
 const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http'), crypto = require('node:crypto')
-const {ClassificationService} = require('../scripts/customer-delivery/classification.cjs')
-const {createService} = require('../scripts/customer-delivery/server.cjs')
-const {categoryKey,classificationPlan,classificationWhere} = require('../src/shared/classification.mjs')
+const {ClassificationService} = require('../packages/delivery/classification.cjs')
+const {createService} = require('../packages/delivery/server.cjs')
+const {categoryKey,classificationPlan,classificationWhere} = require('../packages/shared/classification.mjs')
 const {DatabaseSync} = require('node:sqlite')
 const localDB='mspec_lib2_shared_00000000000000000001', projectDB='mspec_lib2_shared_00000000000000000002'
 const category=(id,code,axis,ns)=>({id,namespace:ns,category_code:code,category_name:code,parent_code:null,axis})
@@ -22,7 +22,7 @@ test('SQL filtering excludes manual override from inherited membership and prese
 test('bootstrap retains local catalogue, future libraries default project, manual state persists independently',async()=>{
  const f=fixture()
  try{
-  let s=await f.service.state('admin');assert.equal(s.roles[localDB],'local');assert.equal(s.roles[projectDB],'project');assert(s.catalog.some(c=>categoryKey(c)===categoryKey(local)));assert.equal(s.catalog.filter(c=>c.fixed).length,require('../src/shared/fixedMajors.mjs').FIXED_CLASSIFICATION_CATALOG.length)
+  let s=await f.service.state('admin');assert.equal(s.roles[localDB],'local');assert.equal(s.roles[projectDB],'project');assert(s.catalog.some(c=>categoryKey(c)===categoryKey(local)));assert.equal(s.catalog.filter(c=>c.fixed).length,require('../packages/shared/fixedMajors.mjs').FIXED_CLASSIFICATION_CATALOG.length)
   const third='mspec_lib2_shared_00000000000000000003';f.libraries.push({database_name:third,title:'未来导入',categories:[category(9,'不同目录','application','future')]})
   s=await f.service.state('admin');assert(!s.catalog.some(c=>c.namespace==='future'));assert.deepEqual(classificationPlan(s,s.libraries[2],s.catalog,categoryKey(local)).nativeCategoryIds,[])
   await f.service.saveMapping({database:projectDB,sourceKey:categoryKey(project),targets:[categoryKey(local)]},'admin')
@@ -43,7 +43,7 @@ test('editing mapping replaces same source rule; manual taxonomy children and ro
  const f=fixture()
  try{
   await f.service.state('admin');await f.service.saveCategory({name:'新增细类',parentKey:categoryKey(local)},'admin')
-  let s=await f.service.state('admin');assert.equal(s.catalog.length,require('../src/shared/fixedMajors.mjs').FIXED_CLASSIFICATION_CATALOG.length+1);const child=s.catalog.find(c=>c.category_name==='新增细类');assert.equal(child.parent_code,local.category_code)
+  let s=await f.service.state('admin');assert.equal(s.catalog.length,require('../packages/shared/fixedMajors.mjs').FIXED_CLASSIFICATION_CATALOG.length+1);const child=s.catalog.find(c=>c.category_name==='新增细类');assert.equal(child.parent_code,local.category_code)
   await f.service.saveMapping({database:projectDB,sourceKey:categoryKey(project),targets:[categoryKey(local)]},'admin')
   await f.service.saveMapping({database:projectDB,sourceKey:categoryKey(project),targets:[categoryKey(child)],enabled:false},'admin')
   s=await f.service.state('admin');assert.equal(s.mappings.length,1);assert.equal(s.mappings[0].enabled,false)

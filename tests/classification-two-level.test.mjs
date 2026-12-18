@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {FIXED_MAJORS,FIXED_SUBCATEGORIES,fixedMajorValue,majorKey,subdivideMajorValue} from '../src/shared/fixedMajors.mjs'
-import {classificationTree,projectClassification} from '../src/shared/deliveryClassification.mjs'
+import {FIXED_MAJORS,FIXED_SUBCATEGORIES,fixedMajorValue,majorKey,subdivideMajorValue} from '../packages/shared/fixedMajors.mjs'
+import {classificationTree,projectClassification} from '../packages/shared/deliveryClassification.mjs'
 test('reference taxonomy retains lipids and existing cosmetics without conflating pending and chemical classes',()=>{assert(FIXED_MAJORS.some(c=>c.category_code==='lipids'));assert(FIXED_MAJORS.some(c=>c.category_code==='cosmetics'));assert.equal(fixedMajorValue({source_paths:[['脂质及脂质相关物质']]}).items[0].key,majorKey('lipids'));assert.equal(fixedMajorValue({}).items[0].key,majorKey('other'))})
 test('antibiotic source hierarchy becomes two navigation levels with full original tags',()=>{const source={source_paths:[['毒物筛查含来源','抗生素类','其他抗菌药','原始三级']],source_labels:['原始完整标签']};const before=JSON.stringify(source),result=fixedMajorValue(source),tree=classificationTree([{classification:subdivideMajorValue(result)}]);assert.equal(tree[0].key,majorKey('drugs'));assert.equal(tree[0].children[0].label,'抗生素类 (1)');assert.equal(tree[0].children[0].children.length,0);assert.deepEqual(result.source_paths,source.source_paths);assert.equal(JSON.stringify(source),before);assert(result.source_labels.includes('原始完整标签'));assert(FIXED_SUBCATEGORIES.some(c=>c.category_name==='拟除虫菊酯类农药'))})
 test('unclassified library records stay at major and explicit manual other overrides library default',()=>{assert.equal(fixedMajorValue({},'pesticides').items[0].key,majorKey('pesticides'));assert.equal(fixedMajorValue({catalog:FIXED_MAJORS,items:[{key:majorKey('other'),review_status:'confirmed',locked:true}]},'cosmetics').items[0].key,majorKey('other'))})

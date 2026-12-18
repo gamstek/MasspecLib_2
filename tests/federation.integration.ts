@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile, mkdtemp, mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import mysql from 'mysql2/promise'
-import { encodePackage, decodePackage } from '../src/shared/dataPackage.ts'
+import { encodePackage, decodePackage } from '../packages/shared/dataPackage.ts'
 async function main(): Promise<void> {
   const runtime = JSON.parse(
     await readFile('/workspace/outputs/MasspecLib2_临时测试库运行记录.json', 'utf8')
@@ -23,7 +23,7 @@ async function main(): Promise<void> {
     `DATABASE_HOST=127.0.0.1\nDATABASE_PORT=${runtime.port}\nDATABASE_USER=root\nDATABASE_PASSWORD=\nDATABASE_NAME=mspec_lib2_federation_c\n`
   )
   process.env.MASSPECLIB2_DATABASE_CONFIG = config
-  require('../src/main/databaseConfig.ts').setDatabaseConfigDirectory(dir)
+  require('../legacy/main/databaseConfig.ts').setDatabaseConfigDirectory(dir)
   const defs = ['C', 'D'].map((id, index) => ({
     id,
     name: '测试库' + id,
@@ -61,18 +61,18 @@ async function main(): Promise<void> {
       steps.push({ name, status: 'passed' })
       console.log('PASS ' + name)
     }
-  const { withDatabase, prisma, resetDatabaseClient } = require('../src/main/database.ts')
-  const registry = require('../src/main/federation/registry.ts'),
-    adapters = require('../src/main/federation/adapters.ts')
-  const service = require('../src/main/federation/service.ts'),
-    exchange = require('../src/main/services/dataExchange.ts')
+  const { withDatabase, prisma, resetDatabaseClient } = require('../legacy/main/database.ts')
+  const registry = require('../legacy/main/federation/registry.ts'),
+    adapters = require('../legacy/main/federation/adapters.ts')
+  const service = require('../legacy/main/federation/service.ts'),
+    exchange = require('../legacy/main/services/dataExchange.ts')
   try {
     for (const entry of defs) {
       await db.query('DROP DATABASE IF EXISTS `' + entry.database + '`')
       await db.query('CREATE DATABASE `' + entry.database + '` CHARACTER SET utf8mb4')
     }
     for (const entry of defs.slice(0, 2)) {
-      const initialized = await require('../src/main/databaseInitialization.ts').initializeDatabase(
+      const initialized = await require('../legacy/main/databaseInitialization.ts').initializeDatabase(
         resolve('prisma/masspeclib2-initialize.sql'),
         {
           config: {
@@ -196,7 +196,7 @@ async function main(): Promise<void> {
           handlers.set(channel, handler)
         }
       }
-    require('../src/main/federation/ipcScope.ts').installScopedIPC(fakeIPC)
+    require('../legacy/main/federation/ipcScope.ts').installScopedIPC(fakeIPC)
     fakeIPC.handle(
       'spectrum-import:validate',
       async () => (await prisma.compounds.findUniqueOrThrow({ where: { id: 1 } })).main_name
@@ -238,7 +238,7 @@ async function main(): Promise<void> {
         prisma.compounds.update({ where: { id: 1 }, data: { main_name: '禁止旧结构写入' } })
       )
     )
-    await require('../src/main/federation/upgrade.ts').upgradeDatabase('D')
+    await require('../legacy/main/federation/upgrade.ts').upgradeDatabase('D')
     adapters.forgetColumns('D')
     await resetDatabaseClient('D')
     assert.equal((await adapters.inspect(registry.connection('D'))).schemaVersion, 3)
@@ -246,7 +246,7 @@ async function main(): Promise<void> {
       (await adapters.detail({ connectionId: 'D', key: '1' })).compound.main_name,
       '独立编辑D'
     )
-    await require('../src/main/federation/upgrade.ts').upgradeDatabase('D')
+    await require('../legacy/main/federation/upgrade.ts').upgradeDatabase('D')
     record('结构2只读、受控升级3保留数据、重复升级安全')
     const out = join(dir, 'export.msldata')
     const exported = await service.exportFederated({

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import mysql from 'mysql2/promise'
 import { parse } from 'dotenv'
-import { encodePackage, decodePackage } from '../src/shared/dataPackage.ts'
+import { encodePackage, decodePackage } from '../packages/shared/dataPackage.ts'
 async function main(): Promise<void> {
   const old = parse(readFileSync('/tmp/masspeclib2-mysql-current-check/.env.masspeclib2'))
   const cfg = { host: '127.0.0.1', port: Number(old.DATABASE_PORT), user: 'root', password: '' }
@@ -18,11 +18,11 @@ async function main(): Promise<void> {
     const configPath = join(directory, '.env.masspeclib2')
     writeFileSync(configPath, `DATABASE_HOST=127.0.0.1\nDATABASE_PORT=${cfg.port}\nDATABASE_USER=root\nDATABASE_PASSWORD=\nDATABASE_NAME=${database}\n`)
     process.env.MASSPECLIB2_DATABASE_CONFIG = configPath
-    require('../src/main/databaseConfig.ts').setDatabaseConfigDirectory(directory)
-    const result = await require('../src/main/databaseInitialization.ts').initializeDatabase('/workspace/ptk-master2/prisma/masspeclib2-initialize.sql', { config: { ...cfg, database }, configPath })
+    require('../legacy/main/databaseConfig.ts').setDatabaseConfigDirectory(directory)
+    const result = await require('../legacy/main/databaseInitialization.ts').initializeDatabase('/workspace/ptk-master2/prisma/masspeclib2-initialize.sql', { config: { ...cfg, database }, configPath })
     assert.equal(result.ok, true, JSON.stringify(result))
-    prisma = require('../src/main/database.ts').prisma
-    const exchange = require('../src/main/services/dataExchange.ts'), details = require('../src/main/services/compoundDetails.ts')
+    prisma = require('../legacy/main/database.ts').prisma
+    const exchange = require('../legacy/main/services/dataExchange.ts'), details = require('../legacy/main/services/compoundDetails.ts')
     const input = { formatVersion: 2, schemaVersion: 2, packageId: 'native-lc-' + suffix, mappingVersion: 'native-lc-v1', groups: [{ source: { namespace: 'native-lc-' + suffix, key: '1' }, compound: { main_name: '同方法双峰与MRM验证' }, methods: [{ localId: 'quant', ms_mode: 'MRM', q1: 301.1, q3: 123, ce: 20, transition_role: 'quantifier', conditions: { transition_label: 'MRM1', method_source: '测试方法分组', ion_source_parameters_raw: 'IS 5500V/-4500V，碰撞气Medium，CUR 30，GS1 50，GS2 55，TEM 500℃' } }, { localId: 'qual', ms_mode: 'MRM', q1: 301.1, q3: 151, ce: 30, transition_role: 'qualifier', conditions: { transition_label: 'MRM2', ion_source_parameters_raw: '碰撞气9psi，CUR 35psi' } }], lcMethods: [{ column_temperature_c: '室温', retention_times: [{ id: 'p1', value: 3.2, unit: 'min', peak_label: '待确认峰1', methodLocalIds: ['quant', 'qual'] }, { id: 'p2', value: 4.1, unit: 'min', peak_label: '待确认峰2', methodLocalIds: ['quant'] }], items: [] }] }] }
     const file = join(directory, 'input.msldata'); writeFileSync(file, encodePackage(input as any))
     const imported = await exchange.importDataPackage(file); assert.equal(imported.imported, 1, JSON.stringify(imported)); assert.equal(imported.errors.length, 0)

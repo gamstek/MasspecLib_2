@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseAdminWorkspace, workspaceEntries, workspaceEntryState } from '../src/shared/adminWorkspace.mjs'
+import { parseAdminWorkspace, workspaceEntries, workspaceEntryState } from '../packages/shared/adminWorkspace.mjs'
 
 const file = 'file:0f603299-1bab-46d1-9f70-99870b7f2190'
 const sql = 'mspec_lib2_shared_ff143ed6f54e6f0e7b85'

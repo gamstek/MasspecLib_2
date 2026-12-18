@@ -7,8 +7,8 @@ import {
   sourceMatches,
   validateConnection,
   sqlIdentifier
-} from '../src/shared/federation.ts'
-import { encodePackage, decodePackage } from '../src/shared/dataPackage.ts'
+} from '../packages/shared/federation.ts'
+import { encodePackage, decodePackage } from '../packages/shared/dataPackage.ts'
 test('connection-scoped keys distinguish repeated numeric IDs and arbitrary stable keys', () => {
   assert.notEqual(refKey({ connectionId: 'A', key: '1' }), refKey({ connectionId: 'B', key: '1' }))
   assert.notEqual(refKey({ connectionId: 'A', key: '01' }), refKey({ connectionId: 'A', key: '1' }))

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {disconnectSharedResources} from '../src/shared/sharedShutdown.mjs'
+import {disconnectSharedResources} from '../packages/shared/sharedShutdown.mjs'
 test('shutdown stops reconnect first, closes the tunnel last, and tolerates server-closed connections',async()=>{
  const events=[],failure=()=>{throw Error('Connection lost: The server closed the connection.')}
  const warnings=await disconnectSharedResources({stopBackground:()=>events.push('stop'),clearSavedLogin:()=>events.push('clear-login'),waitForSync:()=>events.push('sync'),closeAudit:()=>{events.push('audit');failure()},closePools:()=>{events.push('pools');failure()},closeTunnel:()=>events.push('tunnel'),clearProfile:()=>events.push('clear-profile'),publishDisconnected:()=>events.push('disconnected')})

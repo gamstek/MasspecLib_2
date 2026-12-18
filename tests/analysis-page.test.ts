@@ -8,10 +8,10 @@ import vuePlugin from '@vitejs/plugin-vue'
 import { createSSRApp, defineComponent, h, provide, inject } from 'vue'
 import 'element-plus'
 import { renderToString } from '@vue/server-renderer'
-import { detectionDemo } from '../src/shared/analysis/demo.ts'
-import { normalizeDetectionPackage } from '../src/shared/analysis/input.ts'
-import { analysePackage, summarize } from '../src/shared/analysis/engine.ts'
-import type { StoredBatch } from '../src/shared/analysis/types.ts'
+import { detectionDemo } from '../packages/shared/analysis/demo.ts'
+import { normalizeDetectionPackage } from '../packages/shared/analysis/input.ts'
+import { analysePackage, summarize } from '../packages/shared/analysis/engine.ts'
+import type { StoredBatch } from '../packages/shared/analysis/types.ts'
 // Render the actual result page with fixture IPC and desktop controls. Browser/canvas
 // interaction is deliberately outside this test; evidence text and data routing are real.
 test('actual result template renders abnormal rows, missing data and review evidence', async () => {
@@ -90,7 +90,7 @@ test('actual result template renders abnormal rows, missing data and review evid
   })
   try {
     const { default: Page } = await server.ssrLoadModule(
-      '/src/renderer/src/views/AnalysisResults.vue'
+      '/legacy/renderer/src/views/AnalysisResults.vue'
     )
     const app = createSSRApp(Page),
       key = Symbol('rows')
