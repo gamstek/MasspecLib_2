@@ -15,7 +15,13 @@ export async function downloadInstaller(id: string, progress: (percent: number) 
   });
   if (current !== generation) throw Error('会话已切换');
   if (response.status === 401) clear();
-  if (!response.ok) throw Error((await response.json()).error || '生成安装包失败');
+  if (!response.ok) {
+    const failure = await response.json().catch(() => null);
+    throw Error(failure?.error || `安装包服务异常 (${response.status})`);
+  }
+  if (!response.headers.get('Content-Type')?.startsWith('application/octet-stream')) {
+    throw Error('服务未返回 MSI 文件');
+  }
   const bytes = Number(response.headers.get('Content-Length'));
   const chunks: BlobPart[] = [];
   let size = 0;

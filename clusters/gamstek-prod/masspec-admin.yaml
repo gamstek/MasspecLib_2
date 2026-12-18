@@ -23,7 +23,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: admin
-          image: docker.io/library/masspec-admin:2.8.67-web.4
+          image: docker.io/library/masspec-admin:2.8.67-web.5
           imagePullPolicy: Never
           securityContext:
             runAsUser: 1000
@@ -45,7 +45,7 @@ spec:
             - {name: source, mountPath: /libraries, subPath: 本地谱图库/DATA, readOnly: true}
       initContainers:
         - name: prepare
-          image: docker.io/library/masspec-admin:2.8.67-web.4
+          image: docker.io/library/masspec-admin:2.8.67-web.5
           imagePullPolicy: Never
           command: [install, -d, -m, '0700', -o, '1000', -g, '1000', /state/data]
           securityContext: {runAsUser: 0, allowPrivilegeEscalation: false}

@@ -18,7 +18,7 @@ const props = defineProps<{
     | 'previewGeneration'
     | 'tenantName'
     | 'openPreviewRecord'
-    | 'packageRelease'
+    | 'publishRelease'
   >;
 }>();
 const {
@@ -31,7 +31,7 @@ const {
   previewGeneration,
   tenantName,
   openPreviewRecord,
-  packageRelease
+  publishRelease
 } = props.model;
 </script>
 <template>
@@ -54,7 +54,7 @@ const {
           v-if="state.releases.some((r: any) => r.id === preview.id && r.state === 'draft')"
           type="primary"
           :loading="busy"
-          @click="packageRelease(state.releases.find((r: any) => r.id === preview.id))"
+          @click="publishRelease(state.releases.find((r: any) => r.id === preview.id))"
         >
           确认发布交付版本
         </el-button>

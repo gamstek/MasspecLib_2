@@ -31,6 +31,9 @@ const {
   deleteDraft,
   resumeDraft,
   openPreview,
+  generateInstaller,
+  installerId,
+  installerProgress,
   revoke,
   manageRelease
 } = model;
@@ -48,6 +51,10 @@ const {
       </el-button>
     </PageHeader>
     <StatePanel v-if="model.error.value" kind="error" :message="model.error.value"/>
+    <div v-if="installerId" class="installer-status" role="status">
+      <span>{{ installerProgress == null ? '正在生成客户 MSI…' : `正在下载客户 MSI ${installerProgress}%` }}</span>
+      <progress aria-label="客户 MSI 下载进度" :value="installerProgress" max="100" />
+    </div>
     <div class="release-stats">
       <button
         v-for="item in releaseStats"
@@ -168,11 +175,12 @@ const {
                 客户预览
               </el-button>
               <el-button
-                v-if="['draft', 'published'].includes(s.row.state)"
+                v-if="['draft', 'published'].includes(s.row.state) && s.row.access?.mode === 'offline'"
                 link
                 type="primary"
                 :disabled="busy"
-                @click="openPreview(s.row)"
+                :loading="installerId === s.row.id"
+                @click="generateInstaller(s.row)"
               >
                 生成客户MSI
               </el-button>

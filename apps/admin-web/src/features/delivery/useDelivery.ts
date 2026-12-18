@@ -4,7 +4,8 @@ import { onBeforeRouteLeave } from 'vue-router';
 
 import { useReleaseFilter } from './useReleaseFilter';
 
-import { call as request } from '../../api/http';
+import { call as request, downloadInstaller } from '../../api/http';
+import type { DeliveryState } from '../../api/contracts';
 
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue';
 
@@ -1059,7 +1060,40 @@ export function useDelivery() {
     }
   }
 
-  async function packageRelease(r: any): Promise<void> {
+  const installerId = ref('');
+  const installerProgress = ref<number>();
+  async function generateInstaller(release: DeliveryState['releases'][number]): Promise<void> {
+    if (busy.value) return;
+    busy.value = true;
+    let published = false;
+    try {
+      if (release.state === 'draft') {
+        await ElMessageBox.confirm(
+          `「${release.title}」仍是草稿，发布后将生成并下载客户 MSI。确认发布？`,
+          '发布并生成客户 MSI',
+          { confirmButtonText: '发布并生成', cancelButtonText: '取消' }
+        );
+        if (!live) return;
+        await request('POST', `/admin/releases/${release.id}/publish`, {});
+        published = true;
+      }
+      installerId.value = release.id;
+      installerProgress.value = undefined;
+      await downloadInstaller(release.id, (percent) => { installerProgress.value = percent; });
+      ElMessage.success('客户 MSI 已生成，请在浏览器下载列表中查看');
+    } catch (error) {
+      if (error === 'cancel' || error === 'close') return;
+      const reason = error instanceof Error ? error.message : String(error);
+      ElMessage.error(`${published ? '交付已发布，' : ''}生成或下载 MSI 失败：${reason}`);
+    } finally {
+      const attempted = !!installerId.value;
+      installerId.value = '';
+      busy.value = false;
+      if (live && attempted) await refresh();
+    }
+  }
+
+  async function publishRelease(r: any): Promise<void> {
     if (r?.state !== 'draft') {
       ElMessage.info('仅草稿可以发布');
       return;
@@ -1181,7 +1215,10 @@ export function useDelivery() {
     openPreviewRecord,
     revoke,
     manageRelease,
-    packageRelease
+    publishRelease,
+    generateInstaller,
+    installerId,
+    installerProgress
   };
 }
 export type ViewModel = ReturnType<typeof useDelivery>;
