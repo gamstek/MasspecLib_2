@@ -117,13 +117,15 @@ async function start(directory, source, password, port, host = '127.0.0.1') {
     engine: null,
     requirePublication: true
   })
-  const server = createWebServer(service)
+  const sso = process.env.MSL_SSO_GROUP
+  if (sso && host !== '127.0.0.1') throw Error('SSO requires a loopback-only backend')
+  const server = createWebServer(service, sso)
   server.once('close', () => service.closeUpdates())
   await new Promise((resolve, reject) => server.once('error', reject).listen(port, host, resolve))
   return server
 }
 
-function createWebServer(service) {
+function createWebServer(service, ssoGroup) {
   const buildInstaller = require('./installer.cjs').installer(
     service.store.directory,
     process.env.MSL_CLIENT_DIR,
@@ -142,8 +144,31 @@ function createWebServer(service) {
       publicationRoute.test(req.url) ||
       /^\/admin\/users\/[a-f0-9-]{36}$/.test(req.url)
     ) {
-      // Only same-origin fetch requests opt into browser cookie authentication.
-      if (req.headers['x-masspec-client'] === 'web') {
+      if (ssoGroup && req.url !== '/health') {
+        // Only the in-pod OAuth2 Proxy can reach this listener. Its email claim is OIDC sub.
+        const subject = req.headers['x-forwarded-email']
+        const groups = (req.headers['x-forwarded-groups'] || '').split(',')
+        if (req.socket.remoteAddress !== '127.0.0.1' || !groups.includes(ssoGroup) ||
+            !/^[a-zA-Z0-9_-]{1,128}$/.test(subject || '') || req.headers['x-masspec-client'] !== 'web' ||
+            req.headers['sec-fetch-site'] !== 'same-origin' ||
+            (req.method !== 'GET' && req.headers.origin !== `https://${req.headers.host}`) ||
+            req.url === '/login' || req.url === '/password') {
+          return res.writeHead(403,{'Content-Type':'application/json'}).end(JSON.stringify({error:'请使用已授权的企业账号登录'}))
+        }
+        if (req.url === '/logout' && req.method === 'POST') {
+          res.setHeader('Set-Cookie','__Host-masspec-sso=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0')
+          return res.writeHead(200,{'Content-Type':'application/json'}).end('{"ok":true}')
+        }
+        const admin = service.store.data.users.find(u => u.role === 'admin' && u.username === 'admin' && !u.disabled)
+        if (!admin) return res.writeHead(403).end()
+        // Keep password confirmation for destructive operations and separate per-user audit IDs.
+        const user = {id:`sso:${subject}`,username:`sso-${subject}`,role:'admin',tenantId:null,passwordHash:admin.passwordHash}
+        if (req.url === '/session' && req.method === 'GET') {
+          return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({user:service.store.publicUser(user)}))
+        }
+        req.headers.authorization = 'Bearer ' + service.store.forRequest(user,res)
+      } else if (req.headers['x-masspec-client'] === 'web') {
+        // Only same-origin fetch requests opt into browser cookie authentication.
         if ((req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') ||
           (req.headers.origin && ![`https://${req.headers.host}`,`http://${req.headers.host}`].includes(req.headers.origin))) {
           return res.writeHead(403).end()

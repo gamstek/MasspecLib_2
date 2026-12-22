@@ -36,6 +36,12 @@ try { npm run admin:start } finally { Remove-Item Env:INITIAL_PASSWORD }
 
 在已配置目标上下文的管理机上执行 `kubectl --context gamstek-prod diff -k clusters/gamstek-prod`。核对差异、确认目标节点已导入清单中的镜像后执行 `kubectl --context gamstek-prod apply -k clusters/gamstek-prod`。用 `kubectl --context gamstek-prod -n dufs rollout status deployment/masspec-admin` 确认更新。
 
+### 企业登录与授权
+
+- 生产入口保留 `dufs-lan`，Service 只转发到 Pod 内 OAuth2 Proxy 的 4180 端口。后端启用 `MSL_SSO_GROUP` 时必须监听 `127.0.0.1:8080`，不得直接暴露该端口或信任外部请求头。
+- Casdoor `gamstek` 组织的独立应用 `masspec-admin` 只绑定钉钉，关闭自主注册，允许企业登录建档。回调 `https://masspec.gamstek.info/oauth2/callback`，JWT 的群组格式为 `Name`。在 Casdoor 用户的群组中添加或移除 `masspec-admin` 控制管理端权限；首次建档不自动授权。先确认至少一名授权员工再切换入口。权限变更后重新登录，旧代理会话最长 30 分钟失效。
+- `dufs/masspec-sso` Secret 含 `client-secret` 和独立的 `cookie-secret`。代理将 `sub` 作为用户标识传递，服务端按员工区分审计与分组。不签发本地登录令牌。注销清除本站代理 Cookie；删除数据等二次确认仍需要原管理密码。
+
 ## 验收
 
 - `npm run admin:test`：临时数据库，验证登录注销、只读限制、模板、重启、幂等、修订冲突和交付快照发布。

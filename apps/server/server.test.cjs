@@ -6,6 +6,36 @@ const fs = require('node:fs'),
 const { start } = require('./server.cjs')
 const { createLibrary } = require('../../packages/delivery/file-libraries.cjs')
 const { randomUUID, createHash } = require('node:crypto')
+test('SSO requires local proxy, explicit group and same-origin web requests', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msl-sso-'))
+  const group = 'masspec-admin'
+  const old = process.env.MSL_SSO_GROUP
+  process.env.MSL_SSO_GROUP = group
+  let server
+  t.after(async () => {
+    if (old === undefined) delete process.env.MSL_SSO_GROUP
+    else process.env.MSL_SSO_GROUP = old
+    if (server) await new Promise(resolve => server.close(resolve))
+    fs.rmSync(dir, {recursive:true,force:true})
+  })
+  await assert.rejects(start(dir,dir,'test-password',0,'0.0.0.0'), /loopback/)
+  server = await start(dir,dir,'test-password',0)
+  const host = `127.0.0.1:${server.address().port}`
+  const request = (route, headers={}, method='GET') => fetch(`http://${host}${route}`, {method,headers:{
+    'x-forwarded-email':'employee1','x-forwarded-groups':group,'x-masspec-client':'web',
+    origin:`https://${host}`,'sec-fetch-site':'same-origin', ...headers
+  }})
+  assert.equal((await request('/session',{'x-forwarded-groups':'masspec-admin2'})).status,403)
+  assert.equal((await request('/admin/state',{'x-forwarded-email':''})).status,403)
+  assert.equal((await request('/login',{},'POST')).status,403)
+  assert.equal((await request('/logout',{origin:'https://other.invalid'},'POST')).status,403)
+  const {user} = await (await request('/session')).json()
+  assert.equal(user.id,'sso:employee1')
+  assert.equal(user.role,'admin')
+  assert.ok(!user.passwordHash)
+  assert.equal((await request('/admin/libraries')).status,200)
+  assert.match((await request('/logout',{},'POST')).headers.get('set-cookie'),/Max-Age=0/)
+})
 test('managed library survives restart, stale edits conflict, delivery snapshot publishes', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msl-publish-'))
   const state = path.join(dir, 'state'),

@@ -87,7 +87,17 @@ class Store {
     })
     return { token, expiresAt, user: this.publicUser(user) }
   }
+  // Trusted gateway credentials are scoped to one server request, never persisted.
+  #requests = new Map()
+  forRequest(user, response) {
+    const token = crypto.randomBytes(32).toString('base64url')
+    this.#requests.set(token, user)
+    response.once('close', () => this.#requests.delete(token))
+    return token
+  }
   authenticate(token) {
+    const principal = this.#requests.get(token)
+    if (principal) return principal
     const session = this.data.sessions.find(s => s.id === hash(String(token)) && s.expiresAt > Date.now())
     const user = session && this.data.users.find(u => u.id === session.userId)
     if (!user || user.disabled || user.authVersion !== session.authVersion) fail('登录已失效，请重新登录', 401)
