@@ -23,7 +23,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: admin
-          image: docker.io/library/masspec-admin:2.8.67-web.6-sso
+          image: docker.io/library/masspec-admin:2.8.67-web.7-edge
           imagePullPolicy: Never
           securityContext:
             runAsUser: 1000
@@ -31,7 +31,8 @@ spec:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
           env:
-            - {name: MSL_HOST, value: '127.0.0.1'}
+            - {name: MSL_HOST, value: '0.0.0.0'}
+            - {name: MSL_SSO_URL, value: 'http://edge-auth.traefik.svc:9090/verify?host=masspec.gamstek.info'}
             - {name: MSL_SSO_GROUP, value: masspec-admin}
             - name: INITIAL_PASSWORD
               valueFrom:
@@ -40,58 +41,14 @@ spec:
             requests: {cpu: 250m, memory: 512Mi}
             limits: {cpu: '4', memory: 8Gi}
           readinessProbe:
-            exec:
-              command: [node, -e, "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1))"]
+            httpGet: {path: /health, port: 8080}
             timeoutSeconds: 5
           volumeMounts:
             - {name: state, mountPath: /state}
             - {name: source, mountPath: /libraries, subPath: 本地谱图库/DATA, readOnly: true}
-        - name: oauth2-proxy
-          image: quay.io/oauth2-proxy/oauth2-proxy@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 65532
-            readOnlyRootFilesystem: true
-            allowPrivilegeEscalation: false
-            capabilities: {drop: [ALL]}
-          args:
-            - --http-address=0.0.0.0:4180
-            - --upstream=http://127.0.0.1:8080/
-            - --provider=oidc
-            - --oidc-issuer-url=https://sso.gamstek.info
-            - --client-id=masspec-admin
-            - --redirect-url=https://masspec.gamstek.info/oauth2/callback
-            - --scope=openid profile email
-            - --code-challenge-method=S256
-            - --oidc-email-claim=sub
-            - --email-domain=*
-            - --allowed-group=masspec-admin
-            - --cookie-name=__Host-masspec-sso
-            - --cookie-samesite=lax
-            - --cookie-secure=true
-            - --cookie-expire=30m
-            - --session-cookie-minimal=true
-            - --skip-provider-button=true
-            - --pass-basic-auth=false
-            - --pass-user-headers=true
-            - --skip-auth-strip-headers=true
-            - --proxy-websockets=false
-            - --reverse-proxy=true
-            - --trusted-proxy-ip=100.64.0.0/10
-            - --request-logging=false
-          env:
-            - name: OAUTH2_PROXY_CLIENT_SECRET
-              valueFrom: {secretKeyRef: {name: masspec-sso, key: client-secret}}
-            - name: OAUTH2_PROXY_COOKIE_SECRET
-              valueFrom: {secretKeyRef: {name: masspec-sso, key: cookie-secret}}
-          readinessProbe:
-            httpGet: {path: /ready, port: 4180}
-          resources:
-            requests: {cpu: 25m, memory: 32Mi}
-            limits: {cpu: '1', memory: 256Mi}
       initContainers:
         - name: prepare
-          image: docker.io/library/masspec-admin:2.8.67-web.6-sso
+          image: docker.io/library/masspec-admin:2.8.67-web.7-edge
           imagePullPolicy: Never
           command: [install, -d, -m, '0700', -o, '1000', -g, '1000', /state/data]
           securityContext: {runAsUser: 0, allowPrivilegeEscalation: false}
@@ -104,10 +61,17 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: masspec-admin, namespace: dufs}
+metadata:
+  name: masspec-admin
+  namespace: dufs
+  annotations:
+    edge.gamstek.info/host: masspec.gamstek.info
+    edge.gamstek.info/auth: sso
+    edge.gamstek.info/auth-group: masspec-admin
+    edge.gamstek.info/before-auth: dufs-lan
 spec:
   selector: {app: masspec-admin}
-  ports: [{port: 8080, targetPort: 4180}]
+  ports: [{port: 8080, targetPort: 8080}]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -119,18 +83,4 @@ spec:
     - from:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: traefik}}
           podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
-      ports: [{port: 4180, protocol: TCP}]
----
-apiVersion: traefik.io/v1alpha1
-kind: IngressRoute
-metadata:
-  name: masspec-admin
-  namespace: dufs
-  labels: {edge.gamstek.info/ingress: internal}
-spec:
-  entryPoints: [websecure]
-  routes:
-    - kind: Rule
-      match: Host(`masspec.gamstek.info`)
-      middlewares: [{name: dufs-lan}]
-      services: [{name: masspec-admin, port: 8080}]
+      ports: [{port: 8080, protocol: TCP}]

@@ -118,20 +118,21 @@ async function start(directory, source, password, port, host = '127.0.0.1') {
     requirePublication: true
   })
   const sso = process.env.MSL_SSO_GROUP
-  if (sso && host !== '127.0.0.1') throw Error('SSO requires a loopback-only backend')
-  const server = createWebServer(service, sso)
+  const authURL = process.env.MSL_SSO_URL
+  if (sso && !authURL && host !== '127.0.0.1') throw Error('SSO requires a loopback-only backend or a verifier')
+  const server = createWebServer(service, sso, authURL)
   server.once('close', () => service.closeUpdates())
   await new Promise((resolve, reject) => server.once('error', reject).listen(port, host, resolve))
   return server
 }
 
-function createWebServer(service, ssoGroup) {
+function createWebServer(service, ssoGroup, authURL) {
   const buildInstaller = require('./installer.cjs').installer(
     service.store.directory,
     process.env.MSL_CLIENT_DIR,
     process.env.MSL_WIX_DIR
   )
-  return http.createServer((req, res) => {
+  return http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader(
@@ -145,18 +146,35 @@ function createWebServer(service, ssoGroup) {
       /^\/admin\/users\/[a-f0-9-]{36}$/.test(req.url)
     ) {
       if (ssoGroup && req.url !== '/health') {
-        // Only the in-pod OAuth2 Proxy can reach this listener. Its email claim is OIDC sub.
-        const subject = req.headers['x-forwarded-email']
-        const groups = (req.headers['x-forwarded-groups'] || '').split(',')
-        if (req.socket.remoteAddress !== '127.0.0.1' || !groups.includes(ssoGroup) ||
-            !/^[a-zA-Z0-9_-]{1,128}$/.test(subject || '') || req.headers['x-masspec-client'] !== 'web' ||
+        if (req.headers['x-masspec-client'] !== 'web' ||
             req.headers['sec-fetch-site'] !== 'same-origin' ||
             (req.method !== 'GET' && req.headers.origin !== `https://${req.headers.host}`) ||
             req.url === '/login' || req.url === '/password') {
           return res.writeHead(403,{'Content-Type':'application/json'}).end(JSON.stringify({error:'请使用已授权的企业账号登录'}))
         }
+        // Recheck the session independently of client-supplied identity headers.
+        let subject, groups
+        if (authURL) {
+          const cookie = req.headers.cookie?.split(/;\s*/).find(c=>c.startsWith('__Host-edge-sso='))
+          if (!cookie) return res.writeHead(401).end()
+          try {
+            const method = req.url === '/logout' && req.method === 'POST' ? 'POST' : 'GET'
+            const auth = await fetch(authURL,{method,headers:{cookie},redirect:'error',signal:AbortSignal.timeout(4000)})
+            await auth.body?.cancel()
+            if (auth.status !== 202) return res.writeHead(auth.status===401?401:403).end()
+            subject = auth.headers.get('x-auth-request-user')
+            groups = auth.headers.get('x-auth-request-groups')
+          } catch { return res.writeHead(503).end() }
+        } else if (req.socket.remoteAddress === '127.0.0.1') {
+          subject = req.headers['x-forwarded-email']
+          groups = req.headers['x-forwarded-groups']
+        }
+        if (!/^[a-zA-Z0-9_-]{1,128}$/.test(subject || '') || !groups?.split(',').includes(ssoGroup)) {
+          return res.writeHead(403).end()
+        }
         if (req.url === '/logout' && req.method === 'POST') {
-          res.setHeader('Set-Cookie','__Host-masspec-sso=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0')
+          const cookieName = authURL ? '__Host-edge-sso' : '__Host-masspec-sso'
+          res.setHeader('Set-Cookie',`${cookieName}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`)
           return res.writeHead(200,{'Content-Type':'application/json'}).end('{"ok":true}')
         }
         const admin = service.store.data.users.find(u => u.role === 'admin' && u.username === 'admin' && !u.disabled)

@@ -38,9 +38,9 @@ try { npm run admin:start } finally { Remove-Item Env:INITIAL_PASSWORD }
 
 ### 企业登录与授权
 
-- 生产入口保留 `dufs-lan`，Service 只转发到 Pod 内 OAuth2 Proxy 的 4180 端口。后端启用 `MSL_SSO_GROUP` 时必须监听 `127.0.0.1:8080`，不得直接暴露该端口或信任外部请求头。
-- Casdoor `gamstek` 组织的独立应用 `masspec-admin` 只绑定钉钉，关闭自主注册，允许企业登录建档。回调 `https://masspec.gamstek.info/oauth2/callback`，JWT 的群组格式为 `Name`。在 Casdoor 用户的群组中添加或移除 `masspec-admin` 控制管理端权限；首次建档不自动授权。先确认至少一名授权员工再切换入口。权限变更后重新登录，旧代理会话最长 30 分钟失效。
-- `dufs/masspec-sso` Secret 含 `client-secret` 和独立的 `cookie-secret`。代理将 `sub` 作为用户标识传递，服务端按员工区分审计与分组。不签发本地登录令牌。注销清除本站代理 Cookie；删除数据等二次确认仍需要原管理密码。
+- Service 通过 `host`、`auth: sso`、`auth-group: masspec-admin`、`before-auth: dufs-lan` 注解生成路由，先检查内网再认证。首次迁移需删除旧手工 IngressRoute `masspec-admin`，否则会阻止自动路由。NetworkPolicy 只允许 Traefik 访问管理端。后端通过 `MSL_SSO_URL` 单独复核本站 Cookie 和 `MSL_SSO_GROUP`，不直接信任浏览器提供的身份头。
+- 共享 `gamstek-proxy` 登录入口，无需独立客户端和 Secret。在 Casdoor `gamstek` 组织中通过 `masspec-admin` 群组授权。权限变更后须刷新中央登录及本站会话。中央登录最长 8 小时，本站会话最长 30 分钟。
+- 服务端按员工 `sub` 区分审计与分组。注销撤销本站会话并清除 Cookie；删除数据等二次确认仍需要原管理密码。
 
 ## 验收
 

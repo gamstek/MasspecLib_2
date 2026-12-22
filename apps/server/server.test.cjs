@@ -36,6 +36,39 @@ test('SSO requires local proxy, explicit group and same-origin web requests', as
   assert.equal((await request('/admin/libraries')).status,200)
   assert.match((await request('/logout',{},'POST')).headers.get('set-cookie'),/Max-Age=0/)
 })
+test('edge mode verifies the session cookie and group rather than trusting forwarded headers', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msl-edge-'))
+  const verifier = require('node:http').createServer((req,res) => {
+    if (req.headers.cookie === '__Host-edge-sso=staff') {
+      return res.writeHead(202, {'X-Auth-Request-User':'employee', 'X-Auth-Request-Groups':'staff'}).end()
+    }
+    if (req.headers.cookie !== '__Host-edge-sso=fixture') return res.writeHead(401).end()
+    res.writeHead(202, {'X-Auth-Request-User':'verified', 'X-Auth-Request-Groups':'staff,masspec-admin'}).end()
+  })
+  await new Promise(resolve=>verifier.listen(0,'127.0.0.1',resolve))
+  const previous = {...process.env}
+  let server
+  t.after(async()=>{
+    for (const k of ['MSL_SSO_GROUP','MSL_SSO_URL']) {
+      if (previous[k]===undefined) delete process.env[k]
+      else process.env[k]=previous[k]
+    }
+    for (const s of [server,verifier]) if (s) await new Promise(resolve=>s.close(resolve))
+    fs.rmSync(dir,{recursive:true,force:true})
+  })
+  process.env.MSL_SSO_GROUP='masspec-admin'
+  process.env.MSL_SSO_URL=`http://127.0.0.1:${verifier.address().port}/oauth2/auth`
+  server=await start(dir,dir,'test-password',0)
+  const query=cookie=>fetch(`http://127.0.0.1:${server.address().port}/session`,{headers:{
+    'X-Masspec-Client':'web','Sec-Fetch-Site':'same-origin','X-Forwarded-Email':'fake',
+    'X-Forwarded-Groups':'masspec-admin',cookie
+  }})
+  assert.equal((await query('')).status,401)
+  assert.equal((await query('__Host-edge-sso=expired')).status,401)
+  assert.equal((await query('__Host-edge-sso=staff')).status,403)
+  const session=await (await query('other=ignored; __Host-edge-sso=fixture')).json()
+  assert.equal(session.user.id,'sso:verified')
+})
 test('managed library survives restart, stale edits conflict, delivery snapshot publishes', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msl-publish-'))
   const state = path.join(dir, 'state'),
