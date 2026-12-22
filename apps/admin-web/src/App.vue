@@ -26,7 +26,7 @@ watch(account, user => {
 <template>
   <main v-if="status!=='ready'" class="connecting" role="status">
     <span v-if="status==='loading'">正在验证登录状态…</span>
-    <template v-else>暂时无法连接谱库服务<button class="control" @click="initialize">重试</button></template>
+    <template v-else>无法验证当前登录状态<a class="control" href="/">重新登录</a></template>
   </main>
   <AdminLayout v-else-if="account" />
   <LoginPage v-else />

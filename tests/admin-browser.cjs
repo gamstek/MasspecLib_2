@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const { start } = require('../apps/server/server.cjs');
+const { fixture, authenticate } = require('./fixture-oidc.cjs');
 const { createLibrary } = require('@masspec/delivery/file-libraries.cjs');
 
 test('compound navigation retains page, scroll and checked rows; direct links restore page after reload', async (t) => {
@@ -18,8 +18,7 @@ test('compound navigation retains page, scroll and checked rows; direct links re
       ms: []
     }))
   });
-  const password = 'temporary-navigation-password';
-  const server = await start(path.join(root, 'state'), source, password, 0);
+  const server = await fixture(t, path.join(root, 'state'), source);
   t.after(async () => {
     await new Promise((r) => server.close(r));
     fs.rmSync(root, { recursive: true, force: true });
@@ -28,10 +27,8 @@ test('compound navigation retains page, scroll and checked rows; direct links re
   t.after(() => browser.close());
   const page = await browser.newPage();
   page.setDefaultTimeout(10000);
+  await authenticate(page);
   await page.goto(`http://127.0.0.1:${server.address().port}`);
-  await page.fill('#username', 'admin');
-  await page.fill('#password', password);
-  await page.getByRole('button', { name: '登录', exact: true }).click();
   await page.getByRole('button', { name: '下一页' }).click();
   const row = page.getByRole('row').filter({ hasText: '标准品 83' });
   await row.getByRole('checkbox').check();
@@ -62,7 +59,7 @@ const xlsx = require('xlsx');
 test('browser: create, edit, classify, recycle, restore, preview and logout', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'masspec-ui-'));
   const password = 'local-browser-test';
-  const server = await start(path.join(root, 'state'), root, password, 0);
+  const server = await fixture(t, path.join(root, 'state'), root);
   t.after(async () => {
     await new Promise((r) => server.close(r));
     fs.rmSync(root, { recursive: true, force: true });
@@ -84,8 +81,10 @@ test('browser: create, edit, classify, recycle, restore, preview and logout', as
     await click('确认发布');
   };
   try {
+    await authenticate(page);
     await page.goto('http://127.0.0.1:' + server.address().port);
-    await page.locator('#username').waitFor();
+    await click('退出 sso-verified');
+    await text('通过钉钉重新登录');
     for (const [width, height] of [
       [375, 667],
       [768, 1024],
@@ -111,9 +110,8 @@ test('browser: create, edit, classify, recycle, restore, preview and logout', as
     }
     if (process.env.MSL_SCREEN)
       await page.screenshot({ path: process.env.MSL_SCREEN + '.login.png' });
-    await page.fill('#username', 'admin');
-    await page.fill('#password', password);
-    await click('登录');
+    await authenticate(page);
+    await page.getByRole('link', { name: '通过钉钉重新登录' }).click();
     await click('导入新库');
     await page.fill('#lib-name', '本地测试库');
     const book = xlsx.utils.book_new(),
@@ -212,12 +210,10 @@ test('browser: create, edit, classify, recycle, restore, preview and logout', as
     await click('关闭');
     await navigate('任务与审计');
     await text('最近 200 条操作');
-    await navigate('修改密码');
-    await page.locator('#next').waitFor();
-    await click('退出 admin');
-    await text('谱库管理登录');
-    await page.reload();
-    await text('谱库管理登录');
+    assert.equal(await page.getByText('修改密码').count(), 0);
+    await click('退出 sso-verified');
+    await text('通过钉钉重新登录');
+    assert.equal(await page.locator('input[type=password]').count(), 0);
     assert.deepEqual(errors, []);
   } catch (e) {
     console.error(errors, (await page.locator('body').innerText()).slice(0, 650));

@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
-import { Collection, User, Box, Tickets, Lock } from '@element-plus/icons-vue';
+import { Collection, User, Box, Tickets } from '@element-plus/icons-vue';
 
 export const pages = [
   {
@@ -25,12 +25,6 @@ export const pages = [
     name: '任务与审计',
     meta: { icon: Tickets },
     component: () => import('./features/operations/OperationsPage.vue')
-  },
-  {
-    path: '/password',
-    name: '修改密码',
-    meta: { icon: Lock },
-    component: () => import('./features/auth/PasswordPage.vue')
   }
 ];
 

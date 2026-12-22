@@ -1,4 +1,3 @@
-import CredentialDialog from './CredentialDialog.vue';
 
 import { onBeforeRouteLeave } from 'vue-router';
 
@@ -167,7 +166,6 @@ export function useDelivery() {
   const tenantName = (id: string): string =>
     state.value.tenants.find((t: any) => t.id === id)?.name || '未知客户';
 
-  const credentials = ref<InstanceType<typeof CredentialDialog>>();
 
   const {
     releaseQuery,
@@ -1175,7 +1173,6 @@ export function useDelivery() {
     live,
     previewGeneration,
     tenantName,
-    credentials,
     releaseQuery,
     releaseCustomer,
     releaseStatus,

@@ -67,7 +67,7 @@ async function logout() {
         </span>
         <div>
           <strong>{{ account?.username }}</strong>
-          <small>管理员</small>
+          <small>企业登录</small>
         </div>
         <button
           class="control logout"

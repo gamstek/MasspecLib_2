@@ -2,14 +2,14 @@
 
 ## 本地运行
 
-Node.js 24，使用仓库根目录依赖。先在 PowerShell 执行 `npm run admin:build`，然后启动：
+Node.js 24，使用仓库根目录依赖。先在 PowerShell 执行 `npm run admin:build`。管理端只支持企业 SSO，在有可信网关的开发环境中配置以下变量：
 
 ```powershell
-$env:INITIAL_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host '设置首次管理员密码（10–128 位）' -AsSecureString)).Password
-try { npm run admin:start } finally { Remove-Item Env:INITIAL_PASSWORD }
+$env:MSL_SSO_GROUP = 'dt-dept-1057337582'
+npm run admin:start
 ```
 
-访问 http://127.0.0.1:8080 ，账号 `admin`。首次初始化后直接 `npm run admin:start`。`INITIAL_PASSWORD` 不会重置已有账号。用 `PORT` 更改端口。使用浏览器安全上下文（localhost 或 HTTPS）以支持摘要、随机编号和剪贴板。
+示例为集群内配置。必须从对应站点登录，直接打开本机端口不会取得会话。开发机无网关时可运行 `npm run admin:browser` 使用隔离的模拟认证服务和临时数据库。用 `PORT` 更改端口。
 
 - `MSL_STATE` 默认 `.runtime/web-admin`，保存授权、签名密钥、交付快照和管理库。只允许单进程写入。勿将其提交或与另一个运行实例共用。
 - `MSL_SOURCE` 默认 `.runtime/web-libraries`。启动时登记目录内的 `.sqlite` 为只读库；首次登记大型 LDS 时会建立索引。空目录可直接从工作台下载 Excel 模板并导入新库。
@@ -32,15 +32,15 @@ try { npm run admin:start } finally { Remove-Item Env:INITIAL_PASSWORD }
 
 ## 集群环境 gamstek-prod
 
-应用清单位于 `clusters/gamstek-prod/`，镜像构建使用 `deploy/Dockerfile`。目标上下文 `gamstek-prod`，命名空间 `dufs`，服务 `masspec-admin`。内网入口 https://masspec.gamstek.info/ 。
+应用清单位于 `clusters/gamstek-prod/`，镜像构建使用 `deploy/Dockerfile`。目标上下文 `gamstek-prod`，命名空间 `dufs`，Service `masspec`，Deployment `masspec-admin`。内网入口 https://masspec.gamstek.info/ 。
 
 在已配置目标上下文的管理机上执行 `kubectl --context gamstek-prod diff -k clusters/gamstek-prod`。核对差异、确认目标节点已导入清单中的镜像后执行 `kubectl --context gamstek-prod apply -k clusters/gamstek-prod`。用 `kubectl --context gamstek-prod -n dufs rollout status deployment/masspec-admin` 确认更新。
 
 ### 企业登录与授权
 
-- Service 通过 `host`、`auth: sso`、`auth-group: masspec-admin`、`before-auth: dufs-lan` 注解生成路由，先检查内网再认证。首次迁移需删除旧手工 IngressRoute `masspec-admin`，否则会阻止自动路由。NetworkPolicy 只允许 Traefik 访问管理端。后端通过 `MSL_SSO_URL` 单独复核本站 Cookie 和 `MSL_SSO_GROUP`，不直接信任浏览器提供的身份头。
-- 共享 `gamstek-proxy` 登录入口，无需独立客户端和 Secret。在 Casdoor `gamstek` 组织中通过 `masspec-admin` 群组授权。权限变更后须刷新中央登录及本站会话。中央登录最长 8 小时，本站会话最长 30 分钟。
-- 服务端按员工 `sub` 区分审计与分组。注销撤销本站会话并清除 Cookie；删除数据等二次确认仍需要原管理密码。
+- `masspec` 使用独立的 Casdoor Application，回调为 `https://masspec.gamstek.info/oauth2/callback`。先检查 `dufs-lan`，再验证钉钉身份。仅允许科学智能BU（`dt-dept-1057337582`）使用管理工作台。授权部门由后端 `MSL_SSO_GROUP` 校验。旧同域名 Service 不能并存。
+- Service 使用 `auth: oidc`，NetworkPolicy 仅放行 Traefik。后端用 `openid-client` 完成授权码 + PKCE S256，校验 ID Token，按 Casdoor UserInfo 当前群组和账号状态复核权限，交付落库前再次复核。令牌保存在服务端，本站 Cookie `__Host-masspec-session` 最长 30 分钟，以 `sub` 区分操作人。
+- 管理端无本地登录、改密、客户密码明文查看入口。客户账号创建、密码重置及离线包认证仍由交付系统管理。
 
 ## 验收
 

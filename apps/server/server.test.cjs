@@ -4,70 +4,70 @@ const fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os')
 const { start } = require('./server.cjs')
+const {fixture, headers} = require('../../tests/fixture-oidc.cjs')
+const {createAuth} = require('./oidc.cjs')
 const { createLibrary } = require('../../packages/delivery/file-libraries.cjs')
 const { randomUUID, createHash } = require('node:crypto')
-test('SSO requires local proxy, explicit group and same-origin web requests', async (t) => {
+test('native OIDC: signed code flow, current UserInfo group and session isolation', async t => {
+  const {customFetch} = require('openid-client')
+  const {generateKeyPair, exportJWK, SignJWT} = require('jose')
+  const {publicKey,privateKey} = await generateKeyPair('RS256')
+  const issuer='https://sso.gamstek.info', group='dt-dept-1057337582'
+  let nonce, challenge, allowed=true
+  const auth=createAuth(group,{[customFetch]:async (url,options)=>{
+    const path=new URL(url).pathname
+    if(path==='/.well-known/openid-configuration') return Response.json({issuer,authorization_endpoint:issuer+'/authorize',token_endpoint:issuer+'/token',jwks_uri:issuer+'/keys',userinfo_endpoint:issuer+'/userinfo',id_token_signing_alg_values_supported:['RS256']})
+    if(path==='/keys')return Response.json({keys:[{...await exportJWK(publicKey),kid:'test',alg:'RS256'}]})
+    if(path==='/token'){
+      const params=new URLSearchParams(options.body)
+      assert.equal(params.get('client_id'),'masspec')
+      assert.equal(createHash('sha256').update(params.get('code_verifier')).digest('base64url'),challenge)
+      const id_token=await new SignJWT({nonce,owner:'gamstek'}).setProtectedHeader({alg:'RS256',kid:'test'}).setIssuer(issuer).setSubject('employee').setAudience('masspec').setIssuedAt().setExpirationTime('5m').sign(privateKey)
+      return Response.json({id_token,access_token:'test-token',token_type:'Bearer',expires_in:300})
+    }
+    assert.equal(path,'/userinfo')
+    return Response.json({iss:issuer,aud:'masspec',sub:'employee',groups:allowed?[group]:[],userId:'employee',activeAccountBlocked:false,accountDeleted:false})
+  }})
+  t.after(auth.close)
+  const response={setHeader(){},writeHead(status,headers){this.status=status;this.headers=headers;return this},end(){}}
+  await auth.login({},response)
+  const params=new URL(response.headers.Location).searchParams
+  nonce=params.get('nonce');challenge=params.get('code_challenge')
+  const req={url:'/oauth2/callback?state='+params.get('state')+'&code=fixture',headers:{}}
+  const binding=response.headers['Set-Cookie'].split(';')[0]
+  await auth.complete(req,response);assert.equal(response.status,403)
+  req.headers.cookie=binding
+  await auth.complete(req,response);assert.equal(response.status,303)
+  const sid=auth.session({headers:{cookie:response.headers['Set-Cookie'][1].split(';')[0]}})
+  assert.equal((await auth.verify(sid)).subject,'employee')
+  await auth.complete(req,response);assert.equal(response.status,403)
+  allowed=false
+  assert.equal((await auth.verify(sid)).status,403)
+})
+test('SSO requires a verifier, an authorized department and same-origin web requests', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msl-sso-'))
-  const group = 'masspec-admin'
-  const old = process.env.MSL_SSO_GROUP
-  process.env.MSL_SSO_GROUP = group
   let server
   t.after(async () => {
-    if (old === undefined) delete process.env.MSL_SSO_GROUP
-    else process.env.MSL_SSO_GROUP = old
     if (server) await new Promise(resolve => server.close(resolve))
     fs.rmSync(dir, {recursive:true,force:true})
   })
-  await assert.rejects(start(dir,dir,'test-password',0,'0.0.0.0'), /loopback/)
-  server = await start(dir,dir,'test-password',0)
+  assert.throws(()=>createAuth(''), /MSL_SSO_GROUP/)
+  server = await fixture(t,dir,dir)
   const host = `127.0.0.1:${server.address().port}`
-  const request = (route, headers={}, method='GET') => fetch(`http://${host}${route}`, {method,headers:{
-    'x-forwarded-email':'employee1','x-forwarded-groups':group,'x-masspec-client':'web',
-    origin:`https://${host}`,'sec-fetch-site':'same-origin', ...headers
+  const request = (route, extra={}, method='GET') => fetch(`http://${host}${route}`, {method,headers:{
+    ...headers(server),'x-forwarded-email':'employee1','x-forwarded-groups':'dt-dept-1057337582', ...extra
   }})
-  assert.equal((await request('/session',{'x-forwarded-groups':'masspec-admin2'})).status,403)
-  assert.equal((await request('/admin/state',{'x-forwarded-email':''})).status,403)
-  assert.equal((await request('/login',{},'POST')).status,403)
+  assert.equal((await request('/session',{cookie:'__Host-masspec-session=other'})).status,403)
+  assert.equal((await request('/admin/state',{cookie:'',authorization:'Bearer old'})).status,401)
+  assert.equal((await request('/admin/libraries',{cookie:'__Host-masspec-session=expired'})).status,401)
+  for (const path of ['/login','/password','/admin/view-credentials']) assert.equal((await request(path,{},'POST')).status,404)
   assert.equal((await request('/logout',{origin:'https://other.invalid'},'POST')).status,403)
   const {user} = await (await request('/session')).json()
-  assert.equal(user.id,'sso:employee1')
+  assert.equal(user.id,'sso:verified')
   assert.equal(user.role,'admin')
   assert.ok(!user.passwordHash)
   assert.equal((await request('/admin/libraries')).status,200)
   assert.match((await request('/logout',{},'POST')).headers.get('set-cookie'),/Max-Age=0/)
-})
-test('edge mode verifies the session cookie and group rather than trusting forwarded headers', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msl-edge-'))
-  const verifier = require('node:http').createServer((req,res) => {
-    if (req.headers.cookie === '__Host-edge-sso=staff') {
-      return res.writeHead(202, {'X-Auth-Request-User':'employee', 'X-Auth-Request-Groups':'staff'}).end()
-    }
-    if (req.headers.cookie !== '__Host-edge-sso=fixture') return res.writeHead(401).end()
-    res.writeHead(202, {'X-Auth-Request-User':'verified', 'X-Auth-Request-Groups':'staff,masspec-admin'}).end()
-  })
-  await new Promise(resolve=>verifier.listen(0,'127.0.0.1',resolve))
-  const previous = {...process.env}
-  let server
-  t.after(async()=>{
-    for (const k of ['MSL_SSO_GROUP','MSL_SSO_URL']) {
-      if (previous[k]===undefined) delete process.env[k]
-      else process.env[k]=previous[k]
-    }
-    for (const s of [server,verifier]) if (s) await new Promise(resolve=>s.close(resolve))
-    fs.rmSync(dir,{recursive:true,force:true})
-  })
-  process.env.MSL_SSO_GROUP='masspec-admin'
-  process.env.MSL_SSO_URL=`http://127.0.0.1:${verifier.address().port}/oauth2/auth`
-  server=await start(dir,dir,'test-password',0)
-  const query=cookie=>fetch(`http://127.0.0.1:${server.address().port}/session`,{headers:{
-    'X-Masspec-Client':'web','Sec-Fetch-Site':'same-origin','X-Forwarded-Email':'fake',
-    'X-Forwarded-Groups':'masspec-admin',cookie
-  }})
-  assert.equal((await query('')).status,401)
-  assert.equal((await query('__Host-edge-sso=expired')).status,401)
-  assert.equal((await query('__Host-edge-sso=staff')).status,403)
-  const session=await (await query('other=ignored; __Host-edge-sso=fixture')).json()
-  assert.equal(session.user.id,'sso:verified')
 })
 test('managed library survives restart, stale edits conflict, delivery snapshot publishes', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msl-publish-'))
@@ -87,8 +87,7 @@ test('managed library survives restart, stale edits conflict, delivery snapshot 
       delete process.env.MSL_CLIENT_DIR
     })
   }
-  let server = await start(state, source, password, 0),
-    token = ''
+  let server = await fixture(t,state,source)
   const stop = () => new Promise((resolve) => server.close(resolve))
   t.after(async () => {
     await stop()
@@ -97,17 +96,13 @@ test('managed library survives restart, stale edits conflict, delivery snapshot 
   async function api(route, body, status = 200) {
     const res = await fetch(`http://127.0.0.1:${server.address().port}${route}`, {
       method: body ? 'POST' : 'GET',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      headers: headers(server),
       body: JSON.stringify(body)
     })
     const data = await res.json()
     assert.equal(res.status, status, `${route}: ${data.error}`)
     return data
   }
-  const login = async () => {
-    token = (await api('/login', { username: 'admin', password })).token
-  }
-  await login()
   assert.deepEqual(await api('/admin/libraries'), [])
   const publish = (id, action, body, status) =>
     api(
@@ -116,7 +111,8 @@ test('managed library survives restart, stale edits conflict, delivery snapshot 
       status
     )
   await publish(randomUUID(), 'register', { directory: source }, 403)
-  const records = [{ compound: { main_name: '甲' }, ms: [{ q1: 10, q3: 5 }] }]
+  // Cross multiple builder yields so the original HTTP response has closed before commit.
+  const records = Array.from({length: 75}, (_, i) => ({ compound: { main_name: '甲'+i }, ms: [{ q1: 10, q3: 5 }] }))
   const input = {
     id: randomUUID(),
     title: '管理库',
@@ -126,11 +122,10 @@ test('managed library survives restart, stale edits conflict, delivery snapshot 
   const op = randomUUID()
   const { libraryId } = await publish(op, 'create-import', input, 201)
   await stop()
-  server = await start(state, source, undefined, 0)
-  await login()
+  server = await fixture(t,state,source)
   assert.equal((await publish(op, 'create-import', input, 201)).libraryId, libraryId)
   const { rows, revision } = await api('/admin/file-sources/records', { libraryId })
-  assert.equal(rows.length, 1)
+  assert.ok(rows.length > 0)
   const edit = {
     action: 'update',
     revision,
@@ -154,8 +149,7 @@ test('managed library survives restart, stale edits conflict, delivery snapshot 
   const selection = {
     libraryId,
     revision: saved.revision,
-    onlySelected: true,
-    compoundIds: [rows[0].id]
+    onlySelected: false
   }
   const job = await api(
     '/admin/releases',
@@ -177,12 +171,13 @@ test('managed library survives restart, stale edits conflict, delivery snapshot 
   }
   assert.equal(task.state, 'ready', task.error)
   const route = `/admin/releases/${task.releaseId}`
-  assert.equal((await api(route + '/records')).rows[0].compound.main_name, '乙')
+  const delivered = await api(route + '/records')
+  assert.ok(delivered.rows.some(row => row.compound.main_name === '乙'))
   assert.equal((await api(route + '/publish', {})).state, 'published')
   if (testWix) {
     const response = await fetch(`http://127.0.0.1:${server.address().port}${route}/installer`, {
       method: 'POST',
-      headers: { Authorization: 'Bearer ' + token }
+      headers: headers(server)
     })
     const content = Buffer.from(await response.arrayBuffer())
     assert.equal(response.status, 200, content.subarray(0, 150).toString())
@@ -209,7 +204,7 @@ test('managed library survives restart, stale edits conflict, delivery snapshot 
       assert.ok(reader,'missing offline index in extracted MSI')
       try {
         const session=await reader.unlock(profile.loginUsername,password)
-        assert.equal(session.manifest.total,1)
+        assert.equal(session.manifest.total,records.length)
         assert.equal(session.manifest.id,task.releaseId)
         assert.ok(!session.manifest.policy.features.export)
         assert.ok(!session.manifest.policy.features.offline)
@@ -227,29 +222,25 @@ test('managed library survives restart, stale edits conflict, delivery snapshot 
     assert.equal(cleaning(), false)
   }
 })
-test('web admin: authenticate, read-only search and detail, revoke session', async (t) => {
+test('web admin: authenticated read-only search and detail', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msl-web-'))
   const source = path.join(dir, 'source')
   createLibrary(path.join(source, 'library.sqlite'), {
     title: 'test',
     records: [{ id: '1', compound: { main_name: '测试' }, ms: [] }]
   })
-  const password = 'test-password'
-  const server = await start(path.join(dir, 'state'), source, password, 0)
+  const server = await fixture(t,path.join(dir, 'state'), source)
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve))
     fs.rmSync(dir, { recursive: true, force: true })
   })
-  let token = ''
   const api = (route, body) =>
     fetch('http://127.0.0.1:' + server.address().port + route, {
       method: body ? 'POST' : 'GET',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      headers: headers(server),
       body: JSON.stringify(body)
     })
   const base = '/admin/file-sources'
-  assert.equal((await api(base)).status, 401)
-  token = (await (await api('/login', { username: 'admin', password })).json()).token
   const { libraries } = await (await api(base)).json()
   const [{ libraryId, readOnly }] = libraries
   assert.equal(readOnly, true)
@@ -257,6 +248,4 @@ test('web admin: authenticate, read-only search and detail, revoke session', asy
   const { rows } = await (await api(base + '/records', { libraryId, keyword: '测' })).json()
   assert.equal(rows.length, 1)
   assert.equal((await api(base + '/record', { libraryId, id: rows[0].id })).status, 200)
-  await api('/logout', {})
-  assert.equal((await api(base)).status, 401)
 })

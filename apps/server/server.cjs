@@ -4,14 +4,13 @@ const http = require('node:http')
 const crypto = require('node:crypto')
 const { FileLibraries } = require('@masspec/delivery/file-libraries.cjs')
 const { Store } = require('@masspec/delivery/store.cjs')
+const { createAuth, callback } = require('./oidc.cjs')
 
 // Only expose the browser workflows, never the server filesystem management APIs.
 const routes = new Set([
   '/health',
-  '/login',
   '/session',
   '/logout',
-  '/password',
   '/schema',
   '/admin/state',
   '/admin/libraries',
@@ -20,7 +19,6 @@ const routes = new Set([
   '/admin/file-sources/record',
   '/admin/file-sources/peaks',
   '/admin/access-credentials',
-  '/admin/view-credentials',
   '/admin/users',
   '/admin/file-sources/categories',
   '/admin/workspace',
@@ -59,11 +57,9 @@ function allowPublication(command) {
     )
   )
 }
-async function start(directory, source, password, port, host = '127.0.0.1') {
+async function start(directory, source, port, host = '127.0.0.1', auth = createAuth(process.env.MSL_SSO_GROUP)) {
   fs.mkdirSync(directory, { recursive: true })
   const store = new Store(directory)
-  if (!store.data.users.length)
-    await store.createUser({ username: 'admin', role: 'admin', password })
   const key = path.join(directory, 'signing.pem')
   if (!fs.existsSync(key))
     fs.writeFileSync(
@@ -117,16 +113,14 @@ async function start(directory, source, password, port, host = '127.0.0.1') {
     engine: null,
     requirePublication: true
   })
-  const sso = process.env.MSL_SSO_GROUP
-  const authURL = process.env.MSL_SSO_URL
-  if (sso && !authURL && host !== '127.0.0.1') throw Error('SSO requires a loopback-only backend or a verifier')
-  const server = createWebServer(service, sso, authURL)
+  const server = createWebServer(service, auth)
+  server.once('close', auth.close)
   server.once('close', () => service.closeUpdates())
   await new Promise((resolve, reject) => server.once('error', reject).listen(port, host, resolve))
   return server
 }
 
-function createWebServer(service, ssoGroup, authURL) {
+function createWebServer(service, auth) {
   const buildInstaller = require('./installer.cjs').installer(
     service.store.directory,
     process.env.MSL_CLIENT_DIR,
@@ -135,6 +129,15 @@ function createWebServer(service, ssoGroup, authURL) {
   return http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    const sid = auth.session(req)
+    if (req.method==='GET' && req.url.split('?')[0]===callback) {
+      try { return await auth.complete(req,res) }
+      catch (error) {
+        console.warn('OIDC callback failed', error.code || error.name)
+        return res.writeHead(403).end('Login failed. Open the workbench again.')
+      }
+    }
     res.setHeader(
       'Content-Security-Policy',
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
@@ -145,68 +148,34 @@ function createWebServer(service, ssoGroup, authURL) {
       publicationRoute.test(req.url) ||
       /^\/admin\/users\/[a-f0-9-]{36}$/.test(req.url)
     ) {
-      if (ssoGroup && req.url !== '/health') {
+      if (req.url !== '/health') {
+        const local = req.socket.localAddress === '127.0.0.1' && /^127\.0\.0\.1:\d+$/.test(req.headers.host || '')
+        const origin = `${local ? 'http' : 'https'}://${req.headers.host}`
         if (req.headers['x-masspec-client'] !== 'web' ||
             req.headers['sec-fetch-site'] !== 'same-origin' ||
-            (req.method !== 'GET' && req.headers.origin !== `https://${req.headers.host}`) ||
-            req.url === '/login' || req.url === '/password') {
+            (req.method !== 'GET' && req.headers.origin !== origin)) {
           return res.writeHead(403,{'Content-Type':'application/json'}).end(JSON.stringify({error:'请使用已授权的企业账号登录'}))
         }
-        // Recheck the session independently of client-supplied identity headers.
-        let subject, groups
-        if (authURL) {
-          const cookie = req.headers.cookie?.split(/;\s*/).find(c=>c.startsWith('__Host-edge-sso='))
-          if (!cookie) return res.writeHead(401).end()
-          try {
-            const method = req.url === '/logout' && req.method === 'POST' ? 'POST' : 'GET'
-            const auth = await fetch(authURL,{method,headers:{cookie},redirect:'error',signal:AbortSignal.timeout(4000)})
-            await auth.body?.cancel()
-            if (auth.status !== 202) return res.writeHead(auth.status===401?401:403).end()
-            subject = auth.headers.get('x-auth-request-user')
-            groups = auth.headers.get('x-auth-request-groups')
-          } catch { return res.writeHead(503).end() }
-        } else if (req.socket.remoteAddress === '127.0.0.1') {
-          subject = req.headers['x-forwarded-email']
-          groups = req.headers['x-forwarded-groups']
-        }
-        if (!/^[a-zA-Z0-9_-]{1,128}$/.test(subject || '') || !groups?.split(',').includes(ssoGroup)) {
-          return res.writeHead(403).end()
-        }
+        const reject = (status, error) => res.writeHead(status, {'Content-Type':'application/json'}).end(JSON.stringify({error}))
         if (req.url === '/logout' && req.method === 'POST') {
-          const cookieName = authURL ? '__Host-edge-sso' : '__Host-masspec-sso'
-          res.setHeader('Set-Cookie',`${cookieName}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`)
+          await auth.logout(sid,res)
           return res.writeHead(200,{'Content-Type':'application/json'}).end('{"ok":true}')
         }
-        const admin = service.store.data.users.find(u => u.role === 'admin' && u.username === 'admin' && !u.disabled)
-        if (!admin) return res.writeHead(403).end()
-        // Keep password confirmation for destructive operations and separate per-user audit IDs.
-        const user = {id:`sso:${subject}`,username:`sso-${subject}`,role:'admin',tenantId:null,passwordHash:admin.passwordHash}
+        const {status,subject,name} = await auth.verify(sid)
+        if (status !== 202) return reject(status, status===503?'统一登录服务异常':'请核对账号权限并重新登录')
+        if (req.url === '/admin/releases' && req.method === 'POST') {
+          // The job outlives this HTTP response. Never persist the cookie in job data.
+          req.verifyReleaseActor = async () => {
+            const current = await auth.verify(sid)
+            return current.status === 202 && current.subject === subject
+          }
+        }
+        // Authorized department members share the workbench, not an audit identity.
+        const user = {id:`sso:${subject}`,username:name||`sso-${subject}`,role:'admin',tenantId:null}
         if (req.url === '/session' && req.method === 'GET') {
           return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({user:service.store.publicUser(user)}))
         }
         req.headers.authorization = 'Bearer ' + service.store.forRequest(user,res)
-      } else if (req.headers['x-masspec-client'] === 'web') {
-        // Only same-origin fetch requests opt into browser cookie authentication.
-        if ((req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') ||
-          (req.headers.origin && ![`https://${req.headers.host}`,`http://${req.headers.host}`].includes(req.headers.origin))) {
-          return res.writeHead(403).end()
-        }
-        const local=/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')
-        const name=local?'masspec-local':'__Host-masspec'
-        const cookie=req.headers.cookie?.split(/;\s*/).find(item=>item.startsWith(name+'='))
-        req.headers.authorization=cookie?'Bearer '+cookie.slice(name.length+1):''
-        req.setWebSession=(value='')=>res.setHeader('Set-Cookie',
-          `${name}=${value}; Path=/; HttpOnly; SameSite=Strict${local?'':'; Secure'}${value?'':'; Max-Age=0'}`)
-        if(req.url==='/logout')req.setWebSession()
-        if(req.url==='/session' && req.method==='GET'){
-          let user=null
-          try {
-            const current=service.store.authenticate(req.headers.authorization.slice(7))
-            if(current.role==='admin')user=service.store.publicUser(current)
-          } catch(error){if(error.status!==401)return res.writeHead(500).end()}
-          if(!user && cookie)req.setWebSession()
-          return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({user}))
-        }
       }
       req.allowPublication = allowPublication
       req.buildInstaller = buildInstaller
@@ -215,6 +184,13 @@ function createWebServer(service, ssoGroup, authURL) {
     const asset = req.url === '/' ? 'index.html' : req.url.slice(1)
     if (req.method !== 'GET' || !/^(index\.html|assets\/[\w.-]+\.(js|css|xlsx))$/.test(asset))
       return res.writeHead(404).end()
+    if (asset==='index.html') {
+      const {status}=await auth.verify(sid)
+      if (status===401) {
+        try {return await auth.login(req,res)} catch {return res.writeHead(503).end()}
+      }
+      if (status!==202) return res.writeHead(status).end()
+    }
     const stream = fs.createReadStream(path.join(__dirname, '../admin-web/dist', asset))
     stream
       .on('error', () => (res.headersSent ? res.destroy() : res.writeHead(404).end()))
@@ -231,7 +207,7 @@ if (require.main === module) {
     env.MSL_SOURCE || path.resolve(__dirname, '../../.runtime/web-libraries')
   )
   if (!env.MSL_SOURCE) fs.mkdirSync(source, { recursive: true })
-  start(state, source, env.INITIAL_PASSWORD, Number(env.PORT || 8080), env.MSL_HOST).then((s) =>
+  start(state, source, Number(env.PORT || 8080), env.MSL_HOST).then((s) =>
     console.log('MasspecLib2 Admin', s.address())
   )
 }

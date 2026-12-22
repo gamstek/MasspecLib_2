@@ -567,11 +567,31 @@ function createService({ directory, connect, maintenanceConnect, engine, private
           if (building) fail('已有交付任务正在生成，请等待完成', 409)
           const job = { id: crypto.randomUUID(), state: 'building', count: 0, error: '', createdAt: new Date().toISOString() }
           jobs.set(job.id, job); building = true
+          const verifyReleaseActor = req.verifyReleaseActor
           void (async () => {
             let result
             try {
               result = await builder.build(input, n => { job.count = n })
-              await store.mutate(d => { current(token, 'admin'); checkSavedDraft(d); const resolved = customerFor(d.tenants, chosenCustomer.created ? { customerName: chosenCustomer.tenant.name } : { tenantId: input.tenantId, customerName: input.customerName }); if (resolved.created) { d.tenants.push(resolved.tenant); store.event(user.id, 'create-customer', resolved.tenant.id) }; validateAccess(config.access, resolved.tenant.id, d.users, d.offlineCredentials || []); if (previous && !d.releases.some(r => r.id === previous.id && r.tenantId === resolved.tenant.id && r.state !== 'deleted')) fail('原交付已删除或发生变化，请重新打开配置', 409); if (expiresAt && Date.parse(expiresAt) <= Date.now()) fail('生成期间授权到期，请重新设置有效期', 409); if(input.draftId)d.drafts=(d.drafts||[]).filter(x=>x.id!==input.draftId); const updated={ ...result, ...config, configuration: { selections: JSON.parse(JSON.stringify(input.selections)) }, tenantId: resolved.tenant.id, expiresAt, familyId: previous?.familyId || previous?.id || result.id, replacesId: null, state: previous?.state==='published'?'published':'draft' };if(previous){const target=d.releases.find(x=>x.id===previous.id);if(!target||target.version!==expectedVersion||target.state!==expectedState)fail('配置已更新，本次保存已取消',409);const history=[...(target.snapshotHistory||[]),{snapshotId:target.snapshotId||target.id,version:target.version,indexHash:target.indexHash,savedAt:new Date().toISOString()}];Object.assign(target,updated,{id:target.id,snapshotId:result.id,snapshotHistory:history,packageInfo:null})}else d.releases.push(updated); store.event(user.id, 'build-release', result.id) })
+              await store.mutate(async d => {
+                if (verifyReleaseActor) {
+                  if (!await verifyReleaseActor()) fail('交付授权已失效，请重新登录', 403)
+                } else current(token, 'admin')
+                checkSavedDraft(d)
+                const resolved = customerFor(d.tenants, chosenCustomer.created ? { customerName: chosenCustomer.tenant.name } : { tenantId: input.tenantId, customerName: input.customerName })
+                if (resolved.created) { d.tenants.push(resolved.tenant); store.event(user.id, 'create-customer', resolved.tenant.id) }
+                validateAccess(config.access, resolved.tenant.id, d.users, d.offlineCredentials || [])
+                if (previous && !d.releases.some(r => r.id === previous.id && r.tenantId === resolved.tenant.id && r.state !== 'deleted')) fail('原交付已删除或发生变化，请重新打开配置', 409)
+                if (expiresAt && Date.parse(expiresAt) <= Date.now()) fail('生成期间授权到期，请重新设置有效期', 409)
+                if (input.draftId) d.drafts=(d.drafts||[]).filter(x=>x.id!==input.draftId)
+                const updated={ ...result, ...config, configuration: { selections: JSON.parse(JSON.stringify(input.selections)) }, tenantId: resolved.tenant.id, expiresAt, familyId: previous?.familyId || previous?.id || result.id, replacesId: null, state: previous?.state==='published'?'published':'draft' }
+                if (previous) {
+                  const target=d.releases.find(x=>x.id===previous.id)
+                  if(!target||target.version!==expectedVersion||target.state!==expectedState)fail('配置已更新，本次保存已取消',409)
+                  const history=[...(target.snapshotHistory||[]),{snapshotId:target.snapshotId||target.id,version:target.version,indexHash:target.indexHash,savedAt:new Date().toISOString()}]
+                  Object.assign(target,updated,{id:target.id,snapshotId:result.id,snapshotHistory:history,packageInfo:null})
+                } else d.releases.push(updated)
+                store.event(user.id, 'build-release', result.id)
+              })
               job.state = 'ready'; job.releaseId = previous?.id || result.id
             } catch (e) { discardUncommittedSnapshot(directory, result, store); job.state = 'failed'; job.error = e.status ? e.message : '生成失败，请查看服务器日志'; console.error(new Date().toISOString(), 'release-build', e.message) }
             finally { building = false }

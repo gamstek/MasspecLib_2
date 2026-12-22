@@ -6,7 +6,6 @@ import { Plus } from '@element-plus/icons-vue';
 import DeliveryWizard from './DeliveryWizard.vue';
 import ConfigurationDialog from './ConfigurationDialog.vue';
 import PreviewDialog from './PreviewDialog.vue';
-import CredentialDialog from './CredentialDialog.vue';
 import { displayTime } from './release';
 
 const model = useDelivery();
@@ -17,7 +16,6 @@ const {
   schema,
   state,
   tenantName,
-  credentials,
   releaseQuery,
   releaseCustomer,
   releaseStatus,
@@ -40,7 +38,6 @@ const {
 </script>
 <template>
   <div class="admin-workspace">
-    <CredentialDialog ref="credentials" />
     <PageHeader title="客户交付" description="选择数据、配置字段和客户账号，预览后发布交付版本">
       <el-button
         type="primary"
@@ -189,9 +186,7 @@ const {
                 :disabled="busy"
                 @command="
                   (action: string) =>
-                    action === 'credentials'
-                      ? credentials?.open(s.row)
-                      : action === 'view'
+                    action === 'view'
                         ? viewConfiguration(s.row)
                         : action === 'new'
                           ? startWizard(s.row)
@@ -204,7 +199,6 @@ const {
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="view">查看配置</el-dropdown-item>
-                    <el-dropdown-item command="credentials">查看登录凭据</el-dropdown-item>
                     <el-dropdown-item command="new">编辑配置</el-dropdown-item>
                     <el-dropdown-item
                       v-if="s.row.access?.mode !== 'offline' && s.row.state !== 'revoked'"

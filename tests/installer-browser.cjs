@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { chromium } = require('playwright')
-const { start } = require('../apps/server/server.cjs')
+const { fixture, authenticate, headers } = require('./fixture-oidc.cjs')
 const { createLibrary } = require('@masspec/delivery/file-libraries.cjs')
 
 test('MSI action publishes only after confirmation, downloads and allows regeneration without preview', async t => {
@@ -20,7 +20,7 @@ test('MSI action publishes only after confirmation, downloads and allows regener
   fs.writeFileSync(path.join(template, 'MasspecLib2.exe'), 'test fixture')
   process.env.MSL_CLIENT_DIR = process.env.MSL_TEST_CLIENT_DIR || template
   const password = 'test-msi-password'
-  const server = await start(path.join(root, 'state'), source, password, 0)
+  const server = await fixture(t, path.join(root, 'state'), source)
   t.after(() => new Promise(resolve => server.close(resolve)))
   const browser = await chromium.launch({ executablePath: chromium.executablePath() })
   t.after(() => browser.close())
@@ -29,13 +29,13 @@ test('MSI action publishes only after confirmation, downloads and allows regener
   const button = name => page.getByRole('button', {name, exact:true})
   const api = async (url, data) => {
     const response = await page.request.fetch(url, {
-      method: data ? 'POST' : 'GET', headers: {'X-Masspec-Client':'web'}, data
+      method: data ? 'POST' : 'GET', headers: headers(server), data
     })
     const value = await response.json()
     assert.ok(response.ok(), value.error)
     return value
   }
-  await api('/login', {username:'admin', password})
+  await authenticate(page)
   const [library] = await api('/admin/libraries')
   const customerName = '测试单位'
   const {access,tenantId} = await api('/admin/access-credentials', {

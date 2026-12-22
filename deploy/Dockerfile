@@ -2,10 +2,13 @@ FROM docker.m.daocloud.io/library/node:24-bookworm-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends wixl python3 ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY build/icon.ico build/icon.ico
-COPY package.json .
+COPY package.json package-lock.json ./
+COPY apps/server/package.json apps/server/package.json
+COPY packages/delivery/package.json packages/delivery/package.json
+COPY packages/shared/package.json packages/shared/package.json
+RUN npm ci --workspace @masspec/server --omit=dev --ignore-scripts --no-audit --no-fund
 COPY packages/shared packages/shared
 COPY packages/delivery packages/delivery
-RUN mkdir -p node_modules/@masspec && ln -s /app/packages/shared node_modules/@masspec/shared && ln -s /app/packages/delivery node_modules/@masspec/delivery
 COPY apps/server apps/server
 COPY apps/admin-web/dist apps/admin-web/dist
 COPY apps/client-desktop/dist/win-unpacked /opt/masspec-client

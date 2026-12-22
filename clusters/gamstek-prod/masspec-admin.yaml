@@ -23,7 +23,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: admin
-          image: docker.io/library/masspec-admin:2.8.67-web.7-edge
+          image: docker.io/library/masspec-admin:2.8.67-web.10-oidc
           imagePullPolicy: Never
           securityContext:
             runAsUser: 1000
@@ -32,11 +32,7 @@ spec:
             capabilities: {drop: [ALL]}
           env:
             - {name: MSL_HOST, value: '0.0.0.0'}
-            - {name: MSL_SSO_URL, value: 'http://edge-auth.traefik.svc:9090/verify?host=masspec.gamstek.info'}
-            - {name: MSL_SSO_GROUP, value: masspec-admin}
-            - name: INITIAL_PASSWORD
-              valueFrom:
-                secretKeyRef: {name: masspec-bootstrap, key: password}
+            - {name: MSL_SSO_GROUP, value: dt-dept-1057337582}
           resources:
             requests: {cpu: 250m, memory: 512Mi}
             limits: {cpu: '4', memory: 8Gi}
@@ -48,7 +44,7 @@ spec:
             - {name: source, mountPath: /libraries, subPath: 本地谱图库/DATA, readOnly: true}
       initContainers:
         - name: prepare
-          image: docker.io/library/masspec-admin:2.8.67-web.7-edge
+          image: docker.io/library/masspec-admin:2.8.67-web.10-oidc
           imagePullPolicy: Never
           command: [install, -d, -m, '0700', -o, '1000', -g, '1000', /state/data]
           securityContext: {runAsUser: 0, allowPrivilegeEscalation: false}
@@ -62,12 +58,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: masspec-admin
+  name: masspec
   namespace: dufs
   annotations:
     edge.gamstek.info/host: masspec.gamstek.info
-    edge.gamstek.info/auth: sso
-    edge.gamstek.info/auth-group: masspec-admin
+    edge.gamstek.info/auth: oidc
     edge.gamstek.info/before-auth: dufs-lan
 spec:
   selector: {app: masspec-admin}

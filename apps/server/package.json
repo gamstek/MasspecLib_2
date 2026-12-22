@@ -11,7 +11,8 @@
     "build": "node --check server.cjs && node --check installer.cjs"
   },
   "dependencies": {
+    "@masspec/delivery": "*",
     "@masspec/shared": "*",
-    "@masspec/delivery": "*"
+    "openid-client": "6.9.1"
   }
 }

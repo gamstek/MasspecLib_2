@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import AccountForm from './AccountForm.vue'
 import Brand from '../../layouts/Brand.vue'
 
 // An illustrative spectrum, independent of the internal library and login status.
@@ -28,7 +27,11 @@ const peaks = [[36,7],[44,12],[49,3],[53,9],[58,18],[65,5],[71,9],[76,54],[77,14
       </div>
       <footer>合肥引力波智谱科技有限公司</footer>
     </section>
-    <AccountForm />
+    <section class="account">
+      <h1>谱库工作台</h1>
+      <p role="status">当前会话已结束，请使用企业账号重新登录。</p>
+      <a class="control" href="/">通过钉钉重新登录</a>
+    </section>
   </main>
 </template>
 <style scoped>
