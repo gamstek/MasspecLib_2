@@ -5,7 +5,7 @@ const clientId = 'masspec'
 const origin = 'https://masspec.gamstek.info'
 const callback = '/oauth2/callback'
 const cookieName = '__Host-masspec-session'
-const lifetime = 1800
+const lifetime = 8 * 3600
 
 function readCookie(req, name) {
   const prefix = name + '='
@@ -32,11 +32,41 @@ function createAuth(group, options = {}) {
   },60000)
   timer.unref()
 
+  function updateTokens(session, tokens) {
+    const seconds = tokens.expiresIn() ?? 3600
+    session.token = tokens.access_token
+    session.refresh = tokens.refresh_token ?? session.refresh
+    session.refreshAt = Date.now() + Math.max(0, seconds - 60) * 1000
+  }
+
+  async function renew(client, session) {
+    const tokens = await oidc.refreshTokenGrant(client, session.refresh)
+    const claims = tokens.claims()
+    if (claims && (claims.sub !== session.sub || claims.owner !== 'gamstek')) {
+      throw Object.assign(Error('Refresh identity mismatch'), {error:'invalid_grant'})
+    }
+    updateTokens(session, tokens)
+  }
+
   async function verify(sid) {
     const session = sessions.get(sid)
     if (!session || session.expires <= Date.now()) return {status:401}
     try {
-      const info = await oidc.fetchUserInfo(await config(), session.token, session.sub)
+      const client = await config()
+      // Rotation invalidates the previous token. Share one refresh across tabs.
+      if (session.refresh && Date.now() >= session.refreshAt) {
+        session.renewing ??= renew(client, session).finally(() => { session.renewing = null })
+        await session.renewing
+      }
+      const token = session.token
+      let info
+      try {
+        info = await oidc.fetchUserInfo(client, token, session.sub)
+      } catch (error) {
+        if (!session.renewing && session.token === token) throw error
+        await session.renewing
+        info = await oidc.fetchUserInfo(client, session.token, session.sub)
+      }
       if (sessions.get(sid) !== session || session.expires <= Date.now()) return {status:401}
       if (info.iss !== issuer || info.aud !== clientId || info.activeAccountBlocked !== false ||
           info.accountDeleted !== false || !info.userId || !Array.isArray(info.groups) || !info.groups.includes(group)) {
@@ -45,9 +75,9 @@ function createAuth(group, options = {}) {
       }
       return {status:202, subject:session.sub, name:info.name}
     } catch (error) {
-      if ([401,403].includes(error.response?.status)) {
+      if (error.error === 'invalid_grant' || error.error === 'invalid_token' || [401,403].includes(error.response?.status)) {
         sessions.delete(sid)
-        return {status:error.response.status}
+        return {status:error.response?.status === 403 ? 403 : 401}
       }
       return {status:503}
     }
@@ -82,8 +112,10 @@ function createAuth(group, options = {}) {
       return res.writeHead(403).end()
     }
     const sid = oidc.randomState()
-    const ttl = Math.min(lifetime,tokens.expiresIn() ?? lifetime)
-    sessions.set(sid,{sub:claims.sub,token:tokens.access_token,expires:Date.now()+ttl*1000})
+    const ttl = tokens.refresh_token ? lifetime : Math.min(lifetime,tokens.expiresIn() ?? 3600)
+    const session = {sub:claims.sub,expires:Date.now()+ttl*1000}
+    updateTokens(session,tokens)
+    sessions.set(sid,session)
     const checked = await verify(sid)
     if (checked.status!==202) {
       sessions.delete(sid)
@@ -98,6 +130,7 @@ function createAuth(group, options = {}) {
     sessions.delete(sid)
     res.setHeader('Set-Cookie',cookie(cookieName,'',0))
     if (session) {
+      await session.renewing?.catch(() => {})
       try { await oidc.tokenRevocation(await config(), session.token, {token_type_hint:'access_token'}) }
       catch { console.warn('Casdoor token revocation unavailable; local session cleared') }
     }

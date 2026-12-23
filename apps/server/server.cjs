@@ -162,6 +162,7 @@ function createWebServer(service, auth) {
           return res.writeHead(200,{'Content-Type':'application/json'}).end('{"ok":true}')
         }
         const {status,subject,name} = await auth.verify(sid)
+        if (status === 403) res.setHeader('X-Masspec-Session','denied')
         if (status !== 202) return reject(status, status===503?'统一登录服务异常':'请核对账号权限并重新登录')
         if (req.url === '/admin/releases' && req.method === 'POST') {
           // The job outlives this HTTP response. Never persist the cookie in job data.
@@ -173,6 +174,8 @@ function createWebServer(service, auth) {
         // Authorized department members share the workbench, not an audit identity.
         const user = {id:`sso:${subject}`,username:name||`sso-${subject}`,role:'admin',tenantId:null}
         if (req.url === '/session' && req.method === 'GET') {
+          res.setHeader('Cache-Control','no-store')
+          res.setHeader('Cross-Origin-Resource-Policy','same-origin')
           return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({user:service.store.publicUser(user)}))
         }
         req.headers.authorization = 'Bearer ' + service.store.forRequest(user,res)

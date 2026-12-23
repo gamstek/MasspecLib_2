@@ -32,14 +32,23 @@ npm run admin:start
 
 ## 集群环境 gamstek-prod
 
-应用清单位于 `clusters/gamstek-prod/`，镜像构建使用 `deploy/Dockerfile`。目标上下文 `gamstek-prod`，命名空间 `dufs`，Service `masspec`，Deployment `masspec-admin`。内网入口 https://masspec.gamstek.info/ 。
+应用清单位于 `clusters/gamstek-prod/masspec.yaml`，使用 `deploy/Dockerfile` 构建 `docker.io/library/masspec:<版本>`，初始化容器与业务容器使用同一镜像。目标上下文 `gamstek-prod`，命名空间 `dufs`，Service `masspec`，Deployment `masspec-admin`。内网入口 https://masspec.gamstek.info/ 。
 
-在已配置目标上下文的管理机上执行 `kubectl --context gamstek-prod diff -k clusters/gamstek-prod`。核对差异、确认目标节点已导入清单中的镜像后执行 `kubectl --context gamstek-prod apply -k clusters/gamstek-prod`。用 `kubectl --context gamstek-prod -n dufs rollout status deployment/masspec-admin` 确认更新。
+### 发布与清理
+
+两个容器均设置 `imagePullPolicy: Never`。在 A100 上使用新版本标签构建镜像，将清单中的两处 `image` 一起更新。发布采用 `Recreate`，切换时会短暂中断服务并清空本站内存会话。发布前确认没有正在执行的交付任务。
+
+1. 在仓库根目录运行 `kubectl --context gamstek-prod diff -k clusters/gamstek-prod` 和 `kubectl --context gamstek-prod apply --dry-run=server -k clusters/gamstek-prod`。仅升级镜像时，确认差异只涉及 Deployment 的镜像和版本元数据。
+2. 将 `IMAGE` 设为清单中的完整镜像名，在 A100 执行 `docker save "$IMAGE" | ctr -n k8s.io images import -`，再用 `ctr -n k8s.io images ls -q` 核对完整名称和标签。
+3. 执行 `kubectl --context gamstek-prod apply -k clusters/gamstek-prod`，再用 `kubectl --context gamstek-prod -n dufs rollout status deployment/masspec-admin` 确认更新。
+4. 从允许的内网访问 `/health` 应返回 `200`，无会话访问 `/` 应返回 `303`。这两项只验证服务和登录跳转，登录后的权限需另行验收。
+
+清理时保留运行中及回滚所需的镜像，尤其是旧 ReplicaSet 引用的 `masspec-admin` 标签。删除临时构建目录和重复标签前，先核对 Docker 与 containerd 中的镜像。不要清理业务 PVC。
 
 ### 企业登录与授权
 
 - `masspec` 使用独立的 Casdoor Application，回调为 `https://masspec.gamstek.info/oauth2/callback`。先检查 `dufs-lan`，再验证钉钉身份。仅允许科学智能BU（`dt-dept-1057337582`）使用管理工作台。授权部门由后端 `MSL_SSO_GROUP` 校验。旧同域名 Service 不能并存。
-- Service 使用 `auth: oidc`，NetworkPolicy 仅放行 Traefik。后端用 `openid-client` 完成授权码 + PKCE S256，校验 ID Token，按 Casdoor UserInfo 当前群组和账号状态复核权限，交付落库前再次复核。令牌保存在服务端，本站 Cookie `__Host-masspec-session` 最长 30 分钟，以 `sub` 区分操作人。
+- Service 使用 `auth: oidc`，NetworkPolicy 仅放行 Traefik。后端用 `openid-client` 完成授权码 + PKCE S256，校验 ID Token，按 Casdoor UserInfo 当前群组和账号状态复核权限，交付落库前再次复核。令牌仅在服务端，按需轮换 1 小时的访问令牌，本站 Cookie `__Host-masspec-session` 固定最长 8 小时，以 `sub` 区分操作人。前端不轮询会话，业务请求发现认证失效后返回登录页。
 - 管理端无本地登录、改密、客户密码明文查看入口。客户账号创建、密码重置及离线包认证仍由交付系统管理。
 
 ## 验收

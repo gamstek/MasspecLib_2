@@ -13,7 +13,8 @@ test('native OIDC: signed code flow, current UserInfo group and session isolatio
   const {generateKeyPair, exportJWK, SignJWT} = require('jose')
   const {publicKey,privateKey} = await generateKeyPair('RS256')
   const issuer='https://sso.gamstek.info', group='dt-dept-1057337582'
-  let nonce, challenge, allowed=true
+  let nonce, challenge, allowed=true, rotations=0
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
   const auth=createAuth(group,{[customFetch]:async (url,options)=>{
     const path=new URL(url).pathname
     if(path==='/.well-known/openid-configuration') return Response.json({issuer,authorization_endpoint:issuer+'/authorize',token_endpoint:issuer+'/token',jwks_uri:issuer+'/keys',userinfo_endpoint:issuer+'/userinfo',id_token_signing_alg_values_supported:['RS256']})
@@ -21,11 +22,17 @@ test('native OIDC: signed code flow, current UserInfo group and session isolatio
     if(path==='/token'){
       const params=new URLSearchParams(options.body)
       assert.equal(params.get('client_id'),'masspec')
+      if(params.get('grant_type')==='refresh_token') {
+        assert.equal(params.get('refresh_token'),'fixture-'+rotations)
+        rotations++
+        return Response.json({refresh_token:'fixture-'+rotations,access_token:'new-'+rotations,token_type:'Bearer',expires_in:3600})
+      }
       assert.equal(createHash('sha256').update(params.get('code_verifier')).digest('base64url'),challenge)
       const id_token=await new SignJWT({nonce,owner:'gamstek'}).setProtectedHeader({alg:'RS256',kid:'test'}).setIssuer(issuer).setSubject('employee').setAudience('masspec').setIssuedAt().setExpirationTime('5m').sign(privateKey)
-      return Response.json({id_token,access_token:'test-token',token_type:'Bearer',expires_in:300})
+      return Response.json({id_token,access_token:'test-token',refresh_token:'fixture-0',token_type:'Bearer',expires_in:3600})
     }
     assert.equal(path,'/userinfo')
+    if(rotations) assert.equal(new Headers(options.headers).get('authorization').toLowerCase(),'bearer new-'+rotations)
     return Response.json({iss:issuer,aud:'masspec',sub:'employee',groups:allowed?[group]:[],userId:'employee',activeAccountBlocked:false,accountDeleted:false})
   }})
   t.after(auth.close)
@@ -39,6 +46,13 @@ test('native OIDC: signed code flow, current UserInfo group and session isolatio
   req.headers.cookie=binding
   await auth.complete(req,response);assert.equal(response.status,303)
   const sid=auth.session({headers:{cookie:response.headers['Set-Cookie'][1].split(';')[0]}})
+  assert.match(response.headers['Set-Cookie'][1],/Max-Age=28800/)
+  for(let i=1;i<=2;i++){
+    t.mock.timers.tick(3600000)
+    const results=await Promise.all([auth.verify(sid),auth.verify(sid)])
+    assert.deepEqual(results.map(r=>r.status),[202,202])
+    assert.equal(rotations,i)
+  }
   assert.equal((await auth.verify(sid)).subject,'employee')
   await auth.complete(req,response);assert.equal(response.status,403)
   allowed=false

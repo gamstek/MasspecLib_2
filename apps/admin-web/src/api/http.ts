@@ -6,6 +6,10 @@ export async function restoreSession() {
   const session = await call<{ user: typeof account.value }>('GET', '/session');
   account.value = session.user;
 }
+function denied(response: Response) {
+  return response.status === 401 || response.type === 'opaqueredirect' ||
+    (response.status === 403 && response.headers.get('X-Masspec-Session') === 'denied');
+}
 export async function downloadInstaller(id: string, progress: (percent: number) => void) {
   const current = generation;
   const response = await fetch(`/admin/releases/${encodeURIComponent(id)}/installer`, {
@@ -14,7 +18,7 @@ export async function downloadInstaller(id: string, progress: (percent: number) 
     redirect: 'manual'
   });
   if (current !== generation) throw Error('会话已切换');
-  if (response.status === 401 || response.type === 'opaqueredirect') clear();
+  if (denied(response)) clear();
   if (!response.ok) {
     const failure = await response.json().catch(() => null);
     throw Error(failure?.error || `安装包服务异常 (${response.status})`);
@@ -59,7 +63,7 @@ export async function call<T = any>(method: string, route: string, body?: unknow
     body: JSON.stringify(body)
   });
   if (current !== generation) throw Error('会话已切换');
-  if (response.status === 401 || response.type === 'opaqueredirect') {
+  if (denied(response) || (route === '/session' && response.status === 403)) {
     clear();
     throw Error('请重新登录');
   }
